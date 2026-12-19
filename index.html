@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSI extremes watchlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e1116;--panel:#161b22;--line:#262d36;--ink:#e8edf2;--mute:#8a96a3;--hot:#e6261f;--cold:#0a5cff;--amber:#ffb400;--green:#00a05a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif}
+header{padding:20px 16px 8px;max-width:1240px;margin:auto}
+h1{font-size:30px;line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{color:var(--mute);margin:0}
+main{max-width:1240px;margin:auto;padding:0 16px 40px}
+button{font:inherit;font-size:16px;cursor:pointer;background:var(--amber);color:#111;border:0;border-radius:8px;font-weight:600;padding:8px 16px;min-height:44px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+input{font:inherit;font-size:16px;color:var(--ink);background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0;color:var(--mute);font-size:14px}
+.bar b{color:var(--ink)}
+.bar .sp{margin-left:auto;display:flex;gap:8px}
+.stale{color:var(--amber)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:14px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card h2{margin:0;padding:12px 14px;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.hot h2{background:var(--hot)}.cold h2{background:var(--cold)}.sig h2{background:var(--amber);color:#111}
+.card h2 span{font-size:14px;font-weight:600;background:rgba(0,0,0,.25);padding:2px 10px;border-radius:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:600;cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left}
+td.sym{font-weight:800}
+.r{display:inline-block;min-width:46px;padding:2px 6px;border-radius:6px;font-weight:700;text-align:center}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;background:var(--amber);color:#111}
+.empty{padding:18px 14px;color:var(--mute)}
+.hint{padding:8px 14px 0;margin:0;color:var(--mute);font-size:14px}
+.up{color:var(--green)}.dn{color:var(--hot)}
+.scroll{overflow-x:auto}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:14px}
+summary{padding:12px 14px;cursor:pointer;font-weight:600}
+.note{color:var(--mute);font-size:13px;margin-top:16px}
+.note a,.bar a{color:var(--amber)}
+.err{color:var(--amber)}
+.hist5 td,.hist5 th{padding:6px 5px}
+.hist5 .r{min-width:40px;padding:2px 4px}
+.hist5 .r.pk{outline:2px solid var(--amber);outline-offset:1px}
+.hist5 th.grp{text-align:center;border-bottom:0}
+.hist5 .sub5 th{font-weight:400;font-size:12px;text-align:center}
+.hist5 td.tfl{color:var(--mute);font-weight:700;text-align:left}
+.hist5 tbody tr:not(.tf4) td{border-bottom:0}
+.hist5 tbody tr:not(.tf4) td[rowspan]{border-bottom:1px solid var(--line)}
+td[data-coin]{cursor:pointer;text-decoration:underline dotted 1px;text-underline-offset:3px}
+td[data-coin]:hover{color:var(--amber)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:10px;z-index:9}
+#modal.open{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column}
+.mhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.mhead h3{margin:0 auto 0 0;font-size:22px;font-weight:800}
+.tf{display:flex;gap:4px}.tf button{min-height:38px;padding:4px 12px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.tf button.on{background:var(--amber);color:#111;border-color:var(--amber)}
+#cPrice{height:min(52vh,440px)}#cRsi{height:min(24vh,200px);border-top:1px solid var(--line)}
+.minfo{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 12px;font-size:14px;color:var(--mute)}
+.minfo b{color:var(--ink)}.minfo a{color:var(--amber)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>RSI extremes watchlist</h1>
+<p class="sub">Scanned on GitHub every 15 minutes, even when this page is closed. Coins come in when RSI(14) on 1D or 4H goes past the limits, and become entry setups when RSI hooks back from its peak.</p>
+</header>
+<main>
+<div class="bar">
+  <span>Last scan: <b id="last">–</b></span>
+  <span>Coins: <b id="count">–</b></span>
+  <span id="rules">–</span>
+  <span class="sp"><button class="ghost" id="reload">Refresh</button></span>
+</div>
+<p id="msg" class="err" hidden></p>
+
+<div class="grid">
+  <section class="card hot"><h2>Overbought: watching <span id="nHot">0</span></h2><div class="scroll" id="hot"></div></section>
+  <section class="card cold"><h2>Oversold: watching <span id="nCold">0</span></h2><div class="scroll" id="cold"></div></section>
+</div>
+
+<section class="card sig" style="margin-top:14px"><h2>Entry setups <span id="nSig">0</span></h2>
+  <p class="hint"><b>Hook</b>: on a closed candle, RSI dropped the set points from its peak while still extreme (e.g. 93 → 91). <b>Exit</b>: RSI is back inside the limit. <b>Stop</b> is the extreme price of the move. <b>Div</b>: price made a new extreme but RSI peaked weaker than last time. ✕ hides a setup on this device.</p>
+  <div class="scroll" id="sig"></div></section>
+
+<details><summary>Dropped out (auto-removed) <span id="nHist"></span></summary><div class="scroll" id="hist"></div></details>
+
+<details><summary>All scanned coins</summary>
+  <div style="padding:0 14px 10px"><input id="q" placeholder="Search coin" style="width:100%;max-width:260px"></div>
+  <div class="scroll" id="all"></div></details>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mbox">
+    <div class="mhead">
+      <h3 id="mTitle">–</h3>
+      <div class="tf" id="tfs"><button data-tf="1d">1D</button><button data-tf="4h">4H</button><button data-tf="1h">1H</button><button data-tf="15m">15m</button></div>
+      <button class="ghost" id="mClose" aria-label="Close chart">✕</button>
+    </div>
+    <div id="cPrice"></div>
+    <div id="cRsi"></div>
+    <div class="minfo" id="mInfo">Loading…</div>
+  </div>
+</div>
+
+<p class="note">Tap a coin name for its price and RSI chart. Settings live in <b>config.json</b> in the repo. Data: Binance spot USDT pairs. RSI is Wilder's RSI(14). Hooks, divergence and stops use closed candles. This is a scanner, not trading advice.</p>
+</main>
+
+<script type="module">
+import { rsiSeries, fromKlines, analyze } from './lib/rsi.js';
+
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let L = { rows: [], cfg: {} }, S = { port: {}, hist: [], sigs: [] };
+let hidden = new Set(store.get('rsi_hidden', [])), sortKey = { hot: 'd', cold: 'd' };
+
+async function load() {
+  try {
+    const t = Date.now();
+    const [a, b] = await Promise.all([fetch('data/latest.json?t=' + t, { cache: 'no-store' }), fetch('data/state.json?t=' + t, { cache: 'no-store' })]);
+    if (!a.ok || !b.ok) throw new Error('missing');
+    L = await a.json(); S = await b.json();
+    $('msg').hidden = true;
+  } catch {
+    $('msg').textContent = 'No scan data yet. Run the "RSI scan" workflow once in the GitHub Actions tab, then refresh.';
+    $('msg').hidden = false;
+  }
+  render();
+}
+
+const f = (v, dp = 1) => v == null ? '–' : (+v).toFixed(dp);
+const price = p => p == null ? '–' : typeof p === 'string' ? p : p.toLocaleString('en-US', { maximumFractionDigits: 10, useGrouping: false });
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd' };
+const dur = ms => { const h = ms / 3600000; return h < 1 ? Math.round(h * 60) + 'm' : h < 48 ? h.toFixed(1) + 'h' : (h / 24).toFixed(1) + 'd' };
+function chip(v, peak) {
+  if (v == null) return '–';
+  const ob = L.cfg.overbought, os = L.cfg.oversold;
+  const bg = v >= ob ? 'var(--hot)' : v <= os ? 'var(--cold)' : v >= 70 ? 'rgba(230,38,31,.35)' : v <= 30 ? 'rgba(10,92,255,.35)' : 'transparent';
+  return `<span class="r${peak ? ' pk' : ''}" style="background:${bg}"${peak ? ' title="Peak of this move"' : ''}>${(+v).toFixed(1)}</span>`;
+}
+function rsiRow(name, T, which) {
+  const a = T.a && T.a.side === which ? T.a : null;
+  const pkPos = a ? 4 - a.pkAgo : -1; // index in the last-5 strip, if the peak is in it
+  const cells = T.prev.map((v, i) => `<td>${chip(v, i === pkPos)}</td>`).join('');
+  return `<td class="tfl">${name}${a && a.hook ? ' <span class="tag">hook</span>' : ''}</td>${cells}<td>${chip(T.live)}</td>`;
+}
+function table(which) {
+  const list = L.rows.filter(r => S.port[r.s]?.side === which);
+  const k = sortKey[which], dir = which === 'hot' ? -1 : 1;
+  list.sort((a, b) => k === 's' ? a.s.localeCompare(b.s) : k === 'added' ? S.port[b.s].added - S.port[a.s].added : k === 'p' ? b.p - a.p : dir * ((a[k] ?? 50) - (b[k] ?? 50)));
+  $(which === 'hot' ? 'nHot' : 'nCold').textContent = list.length;
+  if (!list.length) return `<div class="empty">No coins past the limit right now.</div>`;
+  const th = (key, t, x = '') => `<th data-t="${which}" data-k="${key}"${x}>${t}${k === key ? ' ▾' : ''}</th>`;
+  return `<table class="hist5"><thead><tr>${th('s', 'Coin', ' rowspan="2"')}${th('p', 'Price', ' rowspan="2"')}${th('c', '24h', ' rowspan="2"')}<th rowspan="2"></th><th colspan="5" class="grp">Previous 5 closed candles →</th>${th('d', 'Now')}${th('added', 'In for', ' rowspan="2"')}</tr>
+  <tr class="sub5"><th>-5</th><th>-4</th><th>-3</th><th>-2</th><th>-1</th><th>live</th></tr></thead><tbody>${
+    list.map(r => `<tr><td class="sym" data-coin="${esc(r.s)}" rowspan="2">${esc(r.s)}</td><td rowspan="2">${esc(price(r.p))}</td><td rowspan="2" class="${r.c >= 0 ? 'up' : 'dn'}">${f(r.c)}%</td>${rsiRow('1D', r.D, which)}<td rowspan="2">${ago(S.port[r.s].added)}</td></tr>
+      <tr class="tf4">${rsiRow('4H', r.H, which)}</tr>`).join('')
+  }</tbody></table>`;
+}
+function render() {
+  const c = L.cfg;
+  $('last').textContent = L.updated ? ago(L.updated) + (ago(L.updated).endsWith('now') ? '' : ' ago') : '–';
+  $('last').className = L.updated && Date.now() - L.updated > 45 * 60000 ? 'stale' : '';
+  $('count').textContent = L.count ?? '–';
+  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''}` : '';
+  $('hot').innerHTML = table('hot'); $('cold').innerHTML = table('cold');
+
+  const live = Object.fromEntries(L.rows.map(r => [r.s, r]));
+  const sigs = (S.sigs || []).filter(x => !hidden.has(x.id));
+  $('nSig').textContent = sigs.length;
+  $('sig').innerHTML = sigs.length ? `<table><thead><tr><th>Coin</th><th>Setup</th><th>Trigger</th><th>Signal price</th><th>Now</th><th>Move</th><th>Stop</th><th>Div</th><th>When</th><th></th></tr></thead><tbody>${
+    sigs.map(x => {
+      const r = live[x.s], p = r ? +r.p : null, mv = p ? (p / x.sp - 1) * 100 : null, H = x.side === 'hot', good = mv != null && (H ? mv < 0 : mv > 0);
+      const stopHit = p != null && x.stop != null && (H ? p > x.stop : p < x.stop);
+      const trig = x.kind === 'hook' ? `${x.tf === 'D' ? '1D' : '4H'} hook ${f(x.peak)}→${f(x.at)}${x.pc ? ' ✓price' : ''}` : `Exit, back inside ${H ? c.overbought : c.oversold}`;
+      return `<tr><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${H ? 'var(--hot)' : '#5b8cff'};font-weight:700">${H ? 'Short' : 'Long'}</td><td>${trig}</td><td>${price(x.sp)}</td><td>${esc(price(r?.p))}</td><td class="${mv == null ? '' : good ? 'up' : 'dn'}">${mv == null ? '–' : (mv >= 0 ? '+' : '') + mv.toFixed(1) + '%'}</td><td${stopHit ? ' class="dn" title="Price is past the stop"' : ''}>${price(x.stop)}${stopHit ? ' ✕' : ''}</td><td>${x.div ? '<span class="tag">div</span>' : '–'}</td><td>${ago(x.t)} ago</td><td><button class="ghost" data-x="${esc(x.id)}" style="min-height:36px;padding:4px 10px" aria-label="Hide">✕</button></td></tr>`
+    }).join('')
+  }</tbody></table>` : `<div class="empty">No setups yet. They show up when a watched coin hooks back from its RSI peak.</div>`;
+
+  const hist = S.hist || [];
+  $('nHist').textContent = hist.length ? `(${hist.length})` : '';
+  $('hist').innerHTML = hist.length ? `<table><thead><tr><th>Coin</th><th>Was</th><th>Peak RSI</th><th>RSI 1D / 4H at exit</th><th>Stayed</th><th>Left</th></tr></thead><tbody>${
+    hist.map(x => `<tr><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${x.side === 'hot' ? 'var(--hot)' : '#5b8cff'}">${x.side === 'hot' ? 'Overbought' : 'Oversold'}</td><td>${f(x.peak)}</td><td>${f(x.d)} / ${f(x.h)}</td><td>${dur(x.out - x.added)}</td><td>${new Date(x.out).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td></tr>`).join('')
+  }</tbody></table>` : `<div class="empty">Nothing has dropped out yet.</div>`;
+
+  const q = $('q').value.trim().toUpperCase();
+  const all = L.rows.filter(r => !q || r.s.includes(q));
+  $('all').innerHTML = `<table><thead><tr><th>Coin</th><th>Price</th><th>24h</th><th>RSI 1D</th><th>RSI 4H</th></tr></thead><tbody>${
+    all.map(r => `<tr><td class="sym" data-coin="${esc(r.s)}">${esc(r.s)}</td><td>${esc(price(r.p))}</td><td class="${r.c >= 0 ? 'up' : 'dn'}">${f(r.c)}%</td><td>${chip(r.d)}</td><td>${chip(r.h)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ---------- chart popup (live from Binance in your browser) ----------
+const LIB = 'https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js';
+const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
+let libP = null, chartCoin = null, chartTf = store.get('rsi_tf', '4h'), charts = [], chartReq = 0;
+const loadLib = () => libP ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { libP = null; no() }; document.head.appendChild(s) });
+async function get(path) { let e; for (const b of API) { try { const r = await fetch(b + path); if (r.ok) return r.json(); e = new Error(r.status) } catch (x) { e = x } } throw e }
+const decimals = k => Math.min(10, Math.max(2, ...k.slice(-50).flatMap(x => [1, 2, 3, 4].map(i => (String(x[i]).replace(/0+$/, '').split('.')[1] || '').length))));
+const fullPrice = p => p.toLocaleString('en-US', { maximumFractionDigits: 10, useGrouping: false });
+
+function openChart(coin) { chartCoin = coin; $('mTitle').textContent = coin + ' / USDT'; $('modal').classList.add('open'); document.body.style.overflow = 'hidden'; drawChart() }
+function closeChart() { $('modal').classList.remove('open'); document.body.style.overflow = ''; charts.forEach(c => c.remove()); charts = []; chartCoin = null }
+async function drawChart() {
+  const req = ++chartReq, coin = chartCoin, tf = chartTf;
+  document.querySelectorAll('#tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
+  $('mInfo').textContent = 'Loading…';
+  charts.forEach(c => c.remove()); charts = [];
+  try {
+    const [, k] = await Promise.all([loadLib(), get(`/api/v3/klines?symbol=${coin}USDT&interval=${tf}&limit=300`)]);
+    if (req !== chartReq) return;
+    const t = k.map(x => x[0] / 1000), c = k.map(x => +x[4]), rs = rsiSeries(c), n = k.length - 1, cfg = L.cfg;
+    const LC = window.LightweightCharts, dp = decimals(k), w = Math.max(70, dp * 9 + 30);
+    const base = { layout: { background: { color: '#161b22' }, textColor: '#8a96a3', fontFamily: 'Figtree, system-ui' }, grid: { vertLines: { color: '#1e242c' }, horzLines: { color: '#1e242c' } },
+      timeScale: { timeVisible: tf !== '1d', secondsVisible: false, borderColor: '#262d36' }, rightPriceScale: { borderColor: '#262d36', minimumWidth: w }, crosshair: { mode: 0 }, autoSize: true };
+    const pc = LC.createChart($('cPrice'), base), rc = LC.createChart($('cRsi'), base);
+    charts = [pc, rc];
+    const cs = pc.addCandlestickSeries({ priceFormat: { type: 'price', precision: dp, minMove: +(10 ** -dp).toFixed(dp) }, upColor: '#00a05a', downColor: '#e6261f', borderVisible: false, wickUpColor: '#00a05a', wickDownColor: '#e6261f' });
+    cs.setData(k.map((x, i) => ({ time: t[i], open: +x[1], high: +x[2], low: +x[3], close: c[i] })));
+    const rl = rc.addLineSeries({ color: '#ffb400', lineWidth: 2, priceLineVisible: false, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 }, margins: { above: 6, below: 6 } }) });
+    rc.priceScale('right').applyOptions({ scaleMargins: { top: 0.05, bottom: 0.05 } });
+    rl.setData(rs.map((v, i) => v == null ? { time: t[i] } : { time: t[i], value: v }));
+    rl.createPriceLine({ price: cfg.overbought, color: '#e6261f', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
+    rl.createPriceLine({ price: cfg.oversold, color: '#5b8cff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
+    rl.createPriceLine({ price: 50, color: '#3a434e', lineWidth: 1, lineStyle: 3, axisLabelVisible: false });
+    const a = analyze(fromKlines(k), cfg), marks = [];
+    if (a) {
+      const H = a.side === 'hot';
+      marks.push({ time: a.pt / 1000, position: H ? 'aboveBar' : 'belowBar', color: H ? '#e6261f' : '#5b8cff', shape: H ? 'arrowDown' : 'arrowUp', text: 'peak ' + a.peak.toFixed(1) });
+      if (a.hook) marks.push({ time: t[n - 1], position: H ? 'aboveBar' : 'belowBar', color: '#ffb400', shape: 'circle', text: 'hook' });
+      cs.createPriceLine({ price: a.ext, color: '#ffb400', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'stop' });
+    }
+    rl.setMarkers(marks);
+    let sync = false;
+    const link = (x, y) => x.timeScale().subscribeVisibleLogicalRangeChange(r => { if (sync || !r) return; sync = true; y.timeScale().setVisibleLogicalRange(r); sync = false });
+    link(pc, rc); link(rc, pc);
+    pc.timeScale().setVisibleLogicalRange({ from: n - 120, to: n + 3 });
+    $('mInfo').innerHTML = `<span>Price <b>${fullPrice(c[n])}</b></span><span>RSI live <b>${f(rs[n])}</b></span><span>Last closed <b>${f(rs[n - 1])}</b></span>${
+      a ? `<span>${a.side === 'hot' ? 'Overbought' : 'Oversold'} peak <b>${a.peak.toFixed(1)}</b> → <b>${a.now.toFixed(1)}</b>${a.hook ? ' <span class="tag">hook</span>' : ''}${a.div ? ' <span class="tag">div</span>' : ''}</span><span>Stop <b>${fullPrice(a.ext)}</b></span>` : ''
+    }<span><a href="https://www.tradingview.com/chart/?symbol=BINANCE:${coin}USDT" target="_blank" rel="noopener">TradingView</a> · <a href="https://www.binance.com/en/trade/${coin}_USDT" target="_blank" rel="noopener">Binance</a></span>`;
+  } catch {
+    if (req === chartReq) $('mInfo').innerHTML = `<span class="err">Could not load the chart. Open it on <a href="https://www.tradingview.com/chart/?symbol=BINANCE:${coin}USDT" target="_blank" rel="noopener">TradingView</a>.</span>`;
+  }
+}
+
+$('tfs').onclick = e => { const b = e.target.closest('button[data-tf]'); if (b) { chartTf = b.dataset.tf; store.set('rsi_tf', chartTf); drawChart() } };
+$('mClose').onclick = closeChart;
+$('modal').onclick = e => { if (e.target.id === 'modal') closeChart() };
+addEventListener('keydown', e => { if (e.key === 'Escape' && chartCoin) closeChart() });
+$('reload').onclick = load;
+$('q').oninput = render;
+document.addEventListener('click', e => {
+  const x = e.target.closest('button[data-x]');
+  if (x) { hidden.add(x.dataset.x); store.set('rsi_hidden', [...hidden].slice(-500)); render(); return }
+  const cell = e.target.closest('td[data-coin]');
+  if (cell) { openChart(cell.dataset.coin); return }
+  const th = e.target.closest('th[data-t]');
+  if (th) { sortKey[th.dataset.t] = th.dataset.k; render() }
+});
+
+load();
+setInterval(load, 3 * 60000);           // pick up new scans
+setInterval(() => L.updated && render(), 60000);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "overbought": 87,
+  "oversold": 15,
+  "hookDrop": 2,
+  "priceConfirm": false,
+  "mode": "either",
+  "coins": 200,
+  "watchUsesClosedCandle": false
+}

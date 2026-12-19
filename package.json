@@ -1,0 +1,9 @@
+{
+  "name": "rsi-watch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scan": "node scanner/scan.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
