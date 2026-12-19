@@ -1,1 +1,27 @@
-{"updated":0,"port":{},"hist":[],"sigs":[],"done":[]}
+{
+ "updated": 1797701424449,
+ "port": {},
+ "hist": [],
+ "sigs": [
+  {
+   "id": "WLFIDcold1795996800000",
+   "s": "WLFI",
+   "side": "cold",
+   "kind": "hook",
+   "tf": "D",
+   "t": 1797701424449,
+   "sp": 0.0071,
+   "peak": 9.09,
+   "at": 14.42,
+   "stop": 0.006,
+   "div": false,
+   "pc": false,
+   "mf": 0,
+   "ma": 0,
+   "tgt": 0.007455
+  }
+ ],
+ "done": [
+  "WLFIDcold1795996800000"
+ ]
+}
