@@ -3,7 +3,7 @@
   "oversold": 15,
   "hookDrop": 2,
   "priceConfirm": false,
-  "mode": "either",
-  "coins": 200,
+  "mode": "both",
+  "coins": 9999,
   "watchUsesClosedCandle": false
 }
