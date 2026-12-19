@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import { fromKlines, analyze, sideOf } from '../lib/rsi.js';
 
 const API = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com'];
-const SKIP = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR|PAXG|USD1|XUSD|USDE|BFUSD)USDT$|(UP|DOWN|BULL|BEAR)USDT$/;
+const SKIP = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR|GBP|AUD|TRY|BRL|EURI|RLUSD|PAXG|USD1|XUSD|USDE|BFUSD)USDT$|(UP|DOWN|BULL|BEAR)USDT$/;
 
 const readJson = async (f, d) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return d; } };
 const cfg = { overbought: 87, oversold: 15, hookDrop: 2, targetPct: 5, expireHours: 72, priceConfirm: false, mode: 'either', coins: 200, watchUsesClosedCandle: false, ...(await readJson('config.json', {})) };
@@ -38,9 +38,13 @@ const r2 = v => (v == null ? null : Math.round(v * 100) / 100);
 const fmt = v => (v == null ? '–' : v.toFixed(1));
 
 // ---- scan ----
+// Only pairs Binance lists as TRADING right now (the price list still includes delisted pairs with frozen prices)
+const info = await get('/api/v3/exchangeInfo?permissions=SPOT');
+const live = new Set(info.symbols.filter(x => x.status === 'TRADING' && x.quoteAsset === 'USDT' && x.isSpotTradingAllowed !== false).map(x => x.symbol));
+if (live.size < 50) throw new Error(`exchangeInfo returned only ${live.size} trading USDT pairs`);
 const tick = await get('/api/v3/ticker/24hr');
 const list = tick
-  .filter(x => x.symbol.endsWith('USDT') && !SKIP.test(x.symbol) && +x.quoteVolume > 0)
+  .filter(x => live.has(x.symbol) && !SKIP.test(x.symbol) && +x.quoteVolume > 0)
   .sort((a, b) => b.quoteVolume - a.quoteVolume)
   .slice(0, cfg.coins);
 
@@ -55,6 +59,11 @@ await pool(list, 8, async x => {
   } catch (e) { console.warn('skip', x.symbol, e.message); }
 });
 if (rows.length < list.length * 0.5) { console.error(`Only ${rows.length}/${list.length} coins loaded, keeping old data`); process.exit(1); }
+
+// ---- forget coins that are no longer trading on Binance ----
+const tradable = new Set([...live].map(x => x.replace(/USDT$/, '')));
+for (const k of Object.keys(port)) if (!tradable.has(k)) delete port[k];
+sigs = sigs.filter(x => x.res || tradable.has(x.s));
 
 // ---- update watchlist, setups, history (same rules as the page used to run in the browser) ----
 const now = Date.now();
