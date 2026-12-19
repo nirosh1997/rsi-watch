@@ -1,0 +1,31 @@
+{
+ "updated": 1797699242543,
+ "port": {
+  "PNUT": {
+   "side": "cold",
+   "added": 1797699242543,
+   "peak": 5.652012195210375,
+   "px": 0.0082
+  }
+ },
+ "hist": [],
+ "sigs": [
+  {
+   "id": "WLFIDcold1795996800000",
+   "s": "WLFI",
+   "side": "cold",
+   "kind": "hook",
+   "tf": "D",
+   "t": 1797699242543,
+   "sp": 0.0073,
+   "peak": 9.09,
+   "at": 14.42,
+   "stop": 0.006,
+   "div": false,
+   "pc": false
+  }
+ ],
+ "done": [
+  "WLFIDcold1795996800000"
+ ]
+}
