@@ -2,7 +2,7 @@ name: RSI scan
 
 on:
   schedule:
-    - cron: '*/15 * * * *'   # every 15 minutes (GitHub may delay it a few minutes)
+     - cron: '7,22,37,52 * * * *'   # every 15 minutes
   workflow_dispatch:          # "Run workflow" button in the Actions tab
 
 permissions:
