@@ -6,6 +6,7 @@ A web page on GitHub Pages plus a GitHub Actions job that scans Binance every 15
 - When RSI **hooks** back from its peak (for example 93 → 91 on a closed candle), the coin becomes an **entry setup**. Each setup shows a stop price (the extreme of the move) and a divergence flag.
 - When RSI comes back inside the limit, the coin is removed from the watch table on its own and saved in the history.
 - Everything is saved in `data/state.json` in this repo, so nothing is lost.
+- Every setup is graded on its own: **Win** if price reaches the target before the stop, **Loss** if the stop breaks first, **Expired** if neither happens in time. The page shows the win rate.
 - Optional **Telegram alerts** for new watches, hooks and exits.
 
 ```
@@ -65,6 +66,8 @@ Edit `config.json` on GitHub (click the file, then the pencil icon). The next sc
 | `priceConfirm` | `true` = a hook also needs the candle to close past the previous candle's low/high | false |
 | `mode` | `either` (1D or 4H), `both`, `daily`, `4h` | either |
 | `coins` | how many top-volume USDT coins to scan | 200 |
+| `targetPct` | a setup is a **Win** when price moves this % your way before the stop | 5 |
+| `expireHours` | a setup with no win or loss after this many hours is **Expired** | 72 |
 | `watchUsesClosedCandle` | `true` = watch tables use the last closed candle instead of the live one | false |
 
 To scan more or less often, change the `cron` line in `.github/workflows/scan.yml`. For example, `*/30 * * * *` scans every 30 minutes.

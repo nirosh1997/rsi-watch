@@ -38,6 +38,11 @@ td.sym{font-weight:800}
 .hint{padding:8px 14px 0;margin:0;color:var(--mute);font-size:14px}
 .up{color:var(--green)}.dn{color:var(--hot)}
 .scroll{overflow-x:auto}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px 0;font-size:14px;color:var(--mute)}.stats b{color:var(--ink)}
+.sf{flex-wrap:wrap;padding:10px 14px}
+.res{font-weight:700}.res.win{color:var(--green)}.res.loss{color:var(--hot)}.res.exp{color:var(--mute)}.res.open{color:var(--amber)}
+tr.loss td,tr.expired td{opacity:.75}
+small{color:var(--mute);font-size:12px}
 details{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:14px}
 summary{padding:12px 14px;cursor:pointer;font-weight:600}
 .note{color:var(--mute);font-size:13px;margin-top:16px}
@@ -85,8 +90,10 @@ td[data-coin]:hover{color:var(--amber)}
   <section class="card cold"><h2>Oversold: watching <span id="nCold">0</span></h2><div class="scroll" id="cold"></div></section>
 </div>
 
-<section class="card sig" style="margin-top:14px"><h2>Entry setups <span id="nSig">0</span></h2>
-  <p class="hint"><b>Hook</b>: on a closed candle, RSI dropped the set points from its peak while still extreme (e.g. 93 → 91). <b>Exit</b>: RSI is back inside the limit. <b>Stop</b> is the extreme price of the move. <b>Div</b>: price made a new extreme but RSI peaked weaker than last time. ✕ hides a setup on this device.</p>
+<section class="card sig" style="margin-top:14px"><h2>Entry setups <span id="nSig" title="Open setups">0</span></h2>
+  <p class="hint"><b>Hook</b>: on a closed candle, RSI dropped the set points from its peak while still extreme (e.g. 93 → 91). <b>Exit</b>: RSI is back inside the limit. <b>Stop</b> is the extreme price of the move. <b>Div</b>: price made a new extreme but RSI peaked weaker than last time. <b>Result</b>: Win if price moves the target % your way before the stop breaks, Loss if the stop breaks first, Expired if neither happens in time. Checked on 15-minute candles, so wicks count. ✕ hides a setup on this device.</p>
+  <div class="stats" id="stats"></div>
+  <div class="tf sf" id="sfilter"><button data-f="all">All</button><button data-f="open">Open</button><button data-f="win">Wins</button><button data-f="loss">Losses</button><button data-f="expired">Expired</button></div>
   <div class="scroll" id="sig"></div></section>
 
 <details><summary>Dropped out (auto-removed) <span id="nHist"></span></summary><div class="scroll" id="hist"></div></details>
@@ -119,7 +126,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let L = { rows: [], cfg: {} }, S = { port: {}, hist: [], sigs: [] };
-let hidden = new Set(store.get('rsi_hidden', [])), sortKey = { hot: 'd', cold: 'd' };
+let hidden = new Set(store.get('rsi_hidden', [])), sortKey = { hot: 'd', cold: 'd' }, sFilter = store.get('rsi_sfilter', 'all');
 
 async function load() {
   try {
@@ -169,20 +176,30 @@ function render() {
   $('last').textContent = L.updated ? ago(L.updated) + (ago(L.updated).endsWith('now') ? '' : ' ago') : '–';
   $('last').className = L.updated && Date.now() - L.updated > 45 * 60000 ? 'stale' : '';
   $('count').textContent = L.count ?? '–';
-  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''}` : '';
+  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''} · Target <b>${c.targetPct ?? 5}%</b> · Expires <b>${c.expireHours ?? 72}h</b>` : '';
   $('hot').innerHTML = table('hot'); $('cold').innerHTML = table('cold');
 
   const live = Object.fromEntries(L.rows.map(r => [r.s, r]));
-  const sigs = (S.sigs || []).filter(x => !hidden.has(x.id));
-  $('nSig').textContent = sigs.length;
-  $('sig').innerHTML = sigs.length ? `<table><thead><tr><th>Coin</th><th>Setup</th><th>Trigger</th><th>Signal price</th><th>Now</th><th>Move</th><th>Stop</th><th>Div</th><th>When</th><th></th></tr></thead><tbody>${
+  const allS = S.sigs || [];
+  const cnt = k => allS.filter(x => (x.res || 'open') === k).length;
+  const W = cnt('win'), Lo = cnt('loss'), E = cnt('expired'), O = cnt('open'), graded = allS.filter(x => x.res && x.pnl != null);
+  const avg = graded.length ? graded.reduce((a, x) => a + x.pnl, 0) / graded.length : null;
+  $('stats').innerHTML = `<span>✅ Wins <b>${W}</b></span><span>❌ Losses <b>${Lo}</b></span><span>Win rate <b>${W + Lo ? Math.round(W / (W + Lo) * 100) + '%' : '–'}</b></span><span>Avg result <b class="${avg == null ? '' : avg >= 0 ? 'up' : 'dn'}">${avg == null ? '–' : (avg >= 0 ? '+' : '') + avg.toFixed(1) + '%'}</b></span><span>⌛ Expired <b>${E}</b></span><span>⏳ Open <b>${O}</b></span>`;
+  document.querySelectorAll('#sfilter button').forEach(b => b.classList.toggle('on', b.dataset.f === sFilter));
+  const sigs = allS.filter(x => !hidden.has(x.id) && (sFilter === 'all' || (x.res || 'open') === sFilter));
+  $('nSig').textContent = O;
+  const pct = v => v == null ? '–' : (v >= 0 ? '+' : '') + (+v).toFixed(1) + '%';
+  $('sig').innerHTML = sigs.length ? `<table><thead><tr><th>Coin</th><th>Setup</th><th>Trigger</th><th>Entry</th><th>Target</th><th>Stop</th><th>Now / exit</th><th>Result</th><th>Best / worst</th><th>When</th><th></th></tr></thead><tbody>${
     sigs.map(x => {
-      const r = live[x.s], p = r ? +r.p : null, mv = p ? (p / x.sp - 1) * 100 : null, H = x.side === 'hot', good = mv != null && (H ? mv < 0 : mv > 0);
-      const stopHit = p != null && x.stop != null && (H ? p > x.stop : p < x.stop);
-      const trig = x.kind === 'hook' ? `${x.tf === 'D' ? '1D' : '4H'} hook ${f(x.peak)}→${f(x.at)}${x.pc ? ' ✓price' : ''}` : `Exit, back inside ${H ? c.overbought : c.oversold}`;
-      return `<tr><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${H ? 'var(--hot)' : '#5b8cff'};font-weight:700">${H ? 'Short' : 'Long'}</td><td>${trig}</td><td>${price(x.sp)}</td><td>${esc(price(r?.p))}</td><td class="${mv == null ? '' : good ? 'up' : 'dn'}">${mv == null ? '–' : (mv >= 0 ? '+' : '') + mv.toFixed(1) + '%'}</td><td${stopHit ? ' class="dn" title="Price is past the stop"' : ''}>${price(x.stop)}${stopHit ? ' ✕' : ''}</td><td>${x.div ? '<span class="tag">div</span>' : '–'}</td><td>${ago(x.t)} ago</td><td><button class="ghost" data-x="${esc(x.id)}" style="min-height:36px;padding:4px 10px" aria-label="Hide">✕</button></td></tr>`
+      const r = live[x.s], p = r ? +r.p : null, H = x.side === 'hot';
+      const mv = p ? (H ? x.sp - p : p - x.sp) / x.sp * 100 : null;
+      const tgt = x.tgt ?? x.sp * (H ? 1 - (c.targetPct ?? 5) / 100 : 1 + (c.targetPct ?? 5) / 100);
+      const trig = x.kind === 'hook' ? `${x.tf === 'D' ? '1D' : '4H'} hook ${f(x.peak)}→${f(x.at)}${x.pc ? ' ✓price' : ''}${x.div ? ' <span class="tag">div</span>' : ''}` : `Exit, back inside ${H ? c.overbought : c.oversold}`;
+      const res = x.res === 'win' ? `<span class="res win">✅ Win ${pct(x.pnl)}</span>` : x.res === 'loss' ? `<span class="res loss">❌ Loss ${pct(x.pnl)}</span>` : x.res === 'expired' ? `<span class="res exp">⌛ Expired ${pct(x.pnl)}</span>` : `<span class="res open">⏳ Open</span> <span class="${mv == null ? '' : mv >= 0 ? 'up' : 'dn'}">${pct(mv)}</span>`;
+      const nowCell = x.res ? `${price(x.rp)}<br><small>${ago(x.rt)} ago</small>` : esc(price(r?.p));
+      return `<tr class="${x.res || 'open'}"><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${H ? 'var(--hot)' : '#5b8cff'};font-weight:700">${H ? 'Short' : 'Long'}</td><td>${trig}</td><td>${price(x.sp)}</td><td>${price(+(+tgt).toPrecision(6))}</td><td>${price(x.stop)}</td><td>${nowCell}</td><td>${res}</td><td>${x.mf == null ? '–' : `<span class="up">+${f(x.mf)}%</span> / <span class="dn">-${f(x.ma)}%</span>`}</td><td>${ago(x.t)} ago</td><td><button class="ghost" data-x="${esc(x.id)}" style="min-height:36px;padding:4px 10px" aria-label="Hide">✕</button></td></tr>`
     }).join('')
-  }</tbody></table>` : `<div class="empty">No setups yet. They show up when a watched coin hooks back from its RSI peak.</div>`;
+  }</tbody></table>` : `<div class="empty">${sFilter === 'all' ? 'No setups yet. They show up when a watched coin hooks back from its RSI peak.' : 'Nothing here yet.'}</div>`;
 
   const hist = S.hist || [];
   $('nHist').textContent = hist.length ? `(${hist.length})` : '';
@@ -254,6 +271,7 @@ $('mClose').onclick = closeChart;
 $('modal').onclick = e => { if (e.target.id === 'modal') closeChart() };
 addEventListener('keydown', e => { if (e.key === 'Escape' && chartCoin) closeChart() });
 $('reload').onclick = load;
+$('sfilter').onclick = e => { const b = e.target.closest('button[data-f]'); if (b) { sFilter = b.dataset.f; store.set('rsi_sfilter', sFilter); render() } };
 $('q').oninput = render;
 document.addEventListener('click', e => {
   const x = e.target.closest('button[data-x]');

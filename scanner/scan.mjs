@@ -8,7 +8,7 @@ const API = ['https://data-api.binance.vision', 'https://api.binance.com', 'http
 const SKIP = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR|PAXG|USD1|XUSD|USDE|BFUSD)USDT$|(UP|DOWN|BULL|BEAR)USDT$/;
 
 const readJson = async (f, d) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return d; } };
-const cfg = { overbought: 87, oversold: 15, hookDrop: 2, priceConfirm: false, mode: 'either', coins: 200, watchUsesClosedCandle: false, ...(await readJson('config.json', {})) };
+const cfg = { overbought: 87, oversold: 15, hookDrop: 2, targetPct: 5, expireHours: 72, priceConfirm: false, mode: 'either', coins: 200, watchUsesClosedCandle: false, ...(await readJson('config.json', {})) };
 const state = await readJson('data/state.json', {});
 const port = state.port || {};
 let hist = state.hist || [], sigs = state.sigs || [];
@@ -73,8 +73,9 @@ for (const r of rows) {
     const id = key + tf + a.side + a.pt;
     if (done.has(id)) continue;
     done.add(id);
-    sigs.unshift({ id, s: key, side: a.side, kind: 'hook', tf, t: now, sp: p, peak: r2(a.peak), at: r2(a.now), stop: a.ext, div: a.div, pc: a.pc });
-    alerts.push(`🎯 ${key} HOOK – ${a.side === 'hot' ? 'SHORT' : 'LONG'} setup\n${tf === 'D' ? '1D' : '4H'} RSI ${fmt(a.peak)} → ${fmt(a.now)}${a.div ? ' · divergence' : ''}${a.pc ? ' · price confirmed' : ''}\nPrice $${r.p} · stop ${a.ext}`);
+    const stop = a.side === 'hot' ? Math.max(a.ext, p) : Math.min(a.ext, p); // live candle may already be past the closed extreme
+    sigs.unshift({ id, s: key, side: a.side, kind: 'hook', tf, t: now, sp: p, peak: r2(a.peak), at: r2(a.now), stop, div: a.div, pc: a.pc });
+    alerts.push(`🎯 ${key} HOOK – ${a.side === 'hot' ? 'SHORT' : 'LONG'} setup\n${tf === 'D' ? '1D' : '4H'} RSI ${fmt(a.peak)} → ${fmt(a.now)}${a.div ? ' · divergence' : ''}${a.pc ? ' · price confirmed' : ''}\nPrice $${r.p} · stop ${stop}`);
   }
 
   if (sd) {
@@ -89,8 +90,11 @@ for (const r of rows) {
   } else if (cur) {
     hist.unshift({ s: key, side: cur.side, added: cur.added, out: now, d: r2(d), h: r2(h), peak: r2(cur.peak) });
     if (!sigs.some(x => x.s === key && x.side === cur.side && x.kind === 'hook' && x.t >= cur.added)) {
-      sigs.unshift({ id: key + 'x' + now, s: key, side: cur.side, kind: 'exit', tf: '', t: now, sp: p, peak: r2(cur.peak), stop: cur.px ?? p, div: false });
-      alerts.push(`↩️ ${key} back inside limit – ${cur.side === 'hot' ? 'SHORT' : 'LONG'} setup\n$${r.p} · stop ${cur.px}`);
+      // stop = extreme of the last 12 closed 4H candles (2 days), or the extreme seen while watching, whichever is further
+      const H4 = r.H, hh = Math.max(...H4.hi.slice(-12), p), ll = Math.min(...H4.lo.slice(-12), p);
+      const stop = cur.side === 'hot' ? Math.max(hh, cur.px ?? p) : Math.min(ll, cur.px ?? p);
+      sigs.unshift({ id: key + 'x' + now, s: key, side: cur.side, kind: 'exit', tf: '', t: now, sp: p, peak: r2(cur.peak), stop, div: false });
+      alerts.push(`↩️ ${key} back inside limit – ${cur.side === 'hot' ? 'SHORT' : 'LONG'} setup\n$${r.p} · stop ${stop}`);
     }
     delete port[key];
   }
@@ -99,8 +103,39 @@ for (const r of rows) {
   out.push({ s: key, p: r.p, c: r.c, v: Math.round(r.v), d: r2(d), h: r2(h), D: slim(r.D, aD), H: slim(r.H, aH) });
 }
 
+// ---- grade setups: Win = target reached before stop, Loss = stop broken first, Expired = neither in time ----
+// Uses 15m candles since the signal, so wicks count. If one candle touches both, it counts as a Loss (safe side).
+const tgtPct = cfg.targetPct ?? 5, expH = cfg.expireHours ?? 72;
+await pool(sigs.filter(x => !x.res), 4, async x => {
+  const H = x.side === 'hot', tgt = x.sp * (H ? 1 - tgtPct / 100 : 1 + tgtPct / 100);
+  let k;
+  try { k = await get(`/api/v3/klines?symbol=${x.s}USDT&interval=15m&startTime=${x.t}&limit=1000`); } catch { return; }
+  let mf = x.mf ?? 0, ma = x.ma ?? 0;
+  for (const c of k) {
+    const hi = +c[2], lo = +c[3];
+    const fav = H ? (x.sp - lo) / x.sp * 100 : (hi - x.sp) / x.sp * 100;
+    const adv = H ? (hi - x.sp) / x.sp * 100 : (x.sp - lo) / x.sp * 100;
+    mf = Math.max(mf, fav); ma = Math.max(ma, adv);
+    const stopHit = x.stop != null && (H ? hi > x.stop : lo < x.stop);
+    const tgtHit = H ? lo <= tgt : hi >= tgt;
+    if (stopHit || tgtHit) {
+      x.res = stopHit ? 'loss' : 'win';
+      x.rt = c[0] + 15 * 60000;
+      x.rp = +(stopHit ? x.stop : tgt).toPrecision(6);
+      break;
+    }
+  }
+  x.mf = r2(mf); x.ma = r2(ma); x.tgt = +tgt.toPrecision(6);
+  if (!x.res && now - x.t > expH * 3600000) { x.res = 'expired'; x.rt = now; x.rp = k.length ? +k.at(-1)[4] : null; }
+  if (x.res) {
+    const pct = x.rp ? (H ? (x.sp - x.rp) : (x.rp - x.sp)) / x.sp * 100 : 0;
+    x.pnl = r2(pct);
+    alerts.push(`${x.res === 'win' ? '✅ WIN' : x.res === 'loss' ? '❌ LOSS' : '⌛ EXPIRED'} ${x.s} ${H ? 'short' : 'long'} (${x.kind === 'hook' ? (x.tf === 'D' ? '1D' : '4H') + ' hook' : 'exit'})\nEntry ${x.sp} → ${x.rp ?? '–'} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%) · best +${x.mf}% · worst -${x.ma}%`);
+  }
+});
+
 hist = hist.slice(0, 300);
-sigs = sigs.slice(0, 100);
+sigs = [...sigs.filter(x => !x.res), ...sigs.filter(x => x.res)].slice(0, 300);
 out.sort((a, b) => b.v - a.v);
 
 await fs.mkdir('data', { recursive: true });

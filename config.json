@@ -5,5 +5,7 @@
   "priceConfirm": false,
   "mode": "both",
   "coins": 9999,
-  "watchUsesClosedCandle": false
+  "watchUsesClosedCandle": false,
+  "targetPct": 5,
+  "expireHours": 72
 }
