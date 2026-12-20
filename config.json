@@ -1,6 +1,6 @@
 {
-  "overbought": 87,
-  "oversold": 15,
+  "overbought": 80,
+  "oversold": 20,
   "hookDrop": 2,
   "priceConfirm": false,
   "mode": "both",
