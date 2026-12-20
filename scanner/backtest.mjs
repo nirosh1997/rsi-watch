@@ -39,6 +39,17 @@ const MAIN = 'p14_80_1d4h';
 // be: move the stop to entry (+fee) once price is `be`% in profit. act/trail: once `act`% in profit,
 // keep the stop `trail`% behind the best price. tp: optional fixed target on top.
 const TRAIL_RULES = ['p14_80_1d4h', 'p14_75_1d4h'];
+
+// Entry type x risk:reward. Limit orders wait FILL_H hours for a pullback toward the stop, else no trade.
+// k = how far toward the stop the limit sits (0.5 = halfway between hook close and stop).
+const FILL_H = 24, RR_MAX_H = 14 * 24;
+const ENTRIES = [
+  { id: 'mkt', label: 'Market at hook close' },
+  { id: 'lim25', label: 'Limit 25% toward stop', k: 0.25 },
+  { id: 'lim50', label: 'Limit 50% toward stop', k: 0.5 },
+  { id: 'lim2', label: 'Limit 2% better price', pct: 2 },
+];
+const RRS = [2, 3];
 const TRAIL_MAX_H = 14 * 24;
 const EXITS = [
   { id: 'fx5', label: 'Fixed 5% target (now)', tp: 5, maxH: EXPIRE_H },
@@ -161,6 +172,37 @@ function gradeExit(h1, t0, side, sp, stop0, ex) {
   return { res: 'expired', pnl: p, hold: maxH, mf, ma };
 }
 
+// Entry (market or limit) + fixed risk:reward exit on 1h candles, graded on the safe side:
+// in the candle a limit fills, only the stop is checked (a target hit in that same candle is not counted).
+function gradeRR(h1, t0, side, ref, stop, en, rr) {
+  const H = side === 'hot';
+  let i = firstFrom(h1.o, t0);
+  if (i >= h1.o.length) return null;
+  let entry = ref, f = i;
+  if (en.k != null || en.pct != null) {
+    entry = en.k != null ? ref + en.k * (stop - ref) : ref * (H ? 1 + en.pct / 100 : 1 - en.pct / 100);
+    if (H ? entry >= stop : entry <= stop) return { res: 'nofill' };
+    const fillEnd = t0 + FILL_H * H1;
+    while (f < h1.o.length && h1.o[f] < fillEnd && !(H ? h1.h[f] >= entry : h1.l[f] <= entry)) f++;
+    if (f >= h1.o.length) return null;
+    if (h1.o[f] >= fillEnd) return { res: 'nofill' };
+  }
+  const risk = Math.abs(stop - entry) / entry * 100;
+  if (risk < 0.2) return { res: 'nofill' };
+  const tgt = H ? entry - rr * (stop - entry) : entry + rr * (entry - stop);
+  const t1 = h1.o[f], endT = t1 + RR_MAX_H * H1, limit = en.k != null || en.pct != null;
+  const out = (res, px, k) => { const pnl = (H ? entry - px : px - entry) / entry * 100 - FEE; return { res, pnl, R: pnl / risk, risk, entry, hold: (h1.o[k] + H1 - t0) / H1 }; };
+  let last = f;
+  for (let k = f; k < h1.o.length && h1.o[k] < endT; k++) {
+    last = k;
+    if (H ? h1.h[k] >= stop : h1.l[k] <= stop) return out('loss', stop, k);
+    if (limit && k === f) continue;
+    if (H ? h1.l[k] <= tgt : h1.h[k] >= tgt) return out('win', tgt, k);
+  }
+  if (h1.o[last] + H1 < endT) return null;
+  return out('expired', h1.c[last], last);
+}
+
 function simulate(sym, d, h4, h1) {
   const trades = [];
   const rsiCache = {};
@@ -188,6 +230,10 @@ function simulate(sym, d, h4, h1) {
       for (const tp of TARGETS) {
         const g = grade(h1, s.t, s.side, s.sp, stop, tp);
         if (g) trades.push({ v: v.id, tp, sym, tf: s.tf, side: s.side, t: s.t, sp: s.sp, stop, risk, ...g });
+      }
+      if (TRAIL_RULES.includes(v.id)) for (const en of ENTRIES) for (const rr of RRS) {
+        const g = gradeRR(h1, s.t, s.side, s.sp, stop, en, rr);
+        if (g) trades.push({ v: v.id, tp: `${en.id}_rr${rr}`, sym, tf: s.tf, side: s.side, t: s.t, sp: g.entry ?? s.sp, stop, risk: g.risk ?? risk, mf: 0, ma: 0, hold: 0, pnl: 0, ...g });
       }
       if (TRAIL_RULES.includes(v.id)) for (const ex of EXITS) {
         const g = gradeExit(h1, s.t, s.side, s.sp, stop, ex);
@@ -281,12 +327,25 @@ for (const r of results.exits) {
   md += `\nBy year (avg per trade):\n\n| Exit | ${ey.join(' | ')} |\n|---|${ey.map(() => '---').join('|')}|\n`;
   for (const ex of EXITS) md += `| ${ex.label} | ${ey.map(y => r.byExit[ex.id].byYear[y] ? sg(r.byExit[ex.id].byYear[y].avg) : '–').join(' | ')} |\n`;
 }
+const rstat = list => {
+  const f = list.filter(x => x.res !== 'nofill'), w = f.filter(x => x.res === 'win').length, l = f.filter(x => x.res === 'loss').length;
+  const pos = f.filter(x => x.R > 0).reduce((a, x) => a + x.R, 0), neg = -f.filter(x => x.R < 0).reduce((a, x) => a + x.R, 0);
+  return { signals: list.length, filled: f.length, win: w, loss: l, exp: f.length - w - l, winRate: w + l ? w / (w + l) * 100 : null, avgR: f.length ? f.reduce((a, x) => a + x.R, 0) / f.length : null, avgPct: f.length ? f.reduce((a, x) => a + x.pnl, 0) / f.length : null, pf: neg ? pos / neg : null, medRisk: f.length ? [...f.map(x => x.risk)].sort((a, b) => a - b)[f.length >> 1] : null };
+};
+results.rr = TRAIL_RULES.map(id => ({ id, label: VARIANTS.find(v => v.id === id).label, rows: ENTRIES.flatMap(en => RRS.map(rr => {
+  const L = all.filter(x => x.v === id && x.tp === `${en.id}_rr${rr}`);
+  return { entry: en.label, rr, all: rstat(L), short: rstat(L.filter(x => x.side === 'hot')), long: rstat(L.filter(x => x.side === 'cold')) };
+})) }));
+for (const r of results.rr) {
+  md += `\n## Limit entries and risk:reward · ${r.label}\n\nR = result in units of risk (a full stop-out is -1R). Avg R above 0 means the setup made money.\n\n| Entry | R:R | Signals | Filled | Win rate | Avg R | Shorts avg R | Longs avg R | PF | Median risk |\n|---|---|---|---|---|---|---|---|---|---|\n`;
+  for (const x of r.rows) md += `| ${x.entry} | 1:${x.rr} | ${x.all.signals} | ${x.all.filled} (${x.all.signals ? Math.round(x.all.filled / x.all.signals * 100) : 0}%) | ${f1(x.all.winRate)}% | ${x.all.avgR == null ? '–' : x.all.avgR.toFixed(2)} | ${x.short.avgR == null ? '–' : x.short.avgR.toFixed(2)} | ${x.long.avgR == null ? '–' : x.long.avgR.toFixed(2)} | ${x.all.pf ? x.all.pf.toFixed(2) : '–'} | ${f1(x.all.medRisk)}% |\n`;
+}
 md += `\nCaveats: only coins still trading today are included (delisted coins are missing, which flatters longs). Signals across coins are not independent (many fire in the same crash or rally). Spot prices are used for shorts as a stand-in for futures. Past results do not guarantee future results.\n`;
 
 await fs.mkdir('backtest', { recursive: true });
 await fs.writeFile('backtest/results.json', JSON.stringify(results, null, 1));
 await fs.writeFile('backtest/REPORT.md', md);
 const main = all.filter(x => x.v === MAIN).sort((a, b) => a.t - b.t);
-await fs.writeFile('backtest/trades.csv', 'time_utc,coin,tf,side,exit,entry,stop,risk_pct,result,pnl_pct,hold_h,best_pct,worst_pct\n' +
-  main.map(x => [new Date(x.t).toISOString().slice(0, 16), x.sym, x.tf, x.side === 'hot' ? 'short' : 'long', x.tp, x.sp, x.stop, x.risk.toFixed(2), x.res, x.pnl.toFixed(2), x.hold, x.mf.toFixed(2), x.ma.toFixed(2)].join(',')).join('\n') + '\n');
+await fs.writeFile('backtest/trades.csv', 'time_utc,coin,tf,side,exit,entry,stop,risk_pct,result,pnl_pct,hold_h,best_pct,worst_pct,R\n' +
+  main.map(x => [new Date(x.t).toISOString().slice(0, 16), x.sym, x.tf, x.side === 'hot' ? 'short' : 'long', x.tp, x.sp, x.stop, x.risk.toFixed(2), x.res, (x.pnl ?? 0).toFixed(2), x.hold, (x.mf ?? 0).toFixed(2), (x.ma ?? 0).toFixed(2), x.R == null ? '' : x.R.toFixed(3)].join(',')).join('\n') + '\n');
 console.log(`Done: ${all.length} graded trades, ${failed.length} coins failed, ${Math.round((Date.now() - t0) / 60000)} min`);
