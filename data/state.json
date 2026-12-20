@@ -1,8 +1,42 @@
 {
- "updated": 1797729784093,
+ "updated": 1797732338177,
  "port": {},
  "hist": [],
  "sigs": [
+  {
+   "id": "PLTRBHhot1797595200000",
+   "s": "PLTRB",
+   "side": "hot",
+   "kind": "hook",
+   "tf": "H",
+   "t": 1797732338177,
+   "sp": 205.33,
+   "peak": 84.76,
+   "at": 80.52,
+   "stop": 206.23,
+   "div": false,
+   "pc": false,
+   "mf": 0,
+   "ma": 0,
+   "tgt": 195.064
+  },
+  {
+   "id": "CBRSBHhot1797609600000",
+   "s": "CBRSB",
+   "side": "hot",
+   "kind": "hook",
+   "tf": "H",
+   "t": 1797732338177,
+   "sp": 142.86,
+   "peak": 82.74,
+   "at": 80.03,
+   "stop": 144.79,
+   "div": true,
+   "pc": false,
+   "mf": 0,
+   "ma": 0,
+   "tgt": 135.717
+  },
   {
    "id": "WLFIDcold1795996800000",
    "s": "WLFI",
@@ -22,6 +56,8 @@
   }
  ],
  "done": [
-  "WLFIDcold1795996800000"
+  "WLFIDcold1795996800000",
+  "CBRSBHhot1797609600000",
+  "PLTRBHhot1797595200000"
  ]
 }
