@@ -35,6 +35,22 @@ const VARIANTS = [
 ];
 const MAIN = 'p14_80_1d4h';
 
+// Trailing-stop exits, tested on the two most useful rules. Max hold 14 days, then close at market.
+// be: move the stop to entry (+fee) once price is `be`% in profit. act/trail: once `act`% in profit,
+// keep the stop `trail`% behind the best price. tp: optional fixed target on top.
+const TRAIL_RULES = ['p14_80_1d4h', 'p14_75_1d4h'];
+const TRAIL_MAX_H = 14 * 24;
+const EXITS = [
+  { id: 'fx5', label: 'Fixed 5% target (now)', tp: 5, maxH: EXPIRE_H },
+  { id: 'be3_tp8', label: 'Breakeven at +3%, target 8%', be: 3, tp: 8, maxH: EXPIRE_H },
+  { id: 'tr3_3', label: 'Trail 3% after +3%', act: 3, trail: 3 },
+  { id: 'tr3_5', label: 'Trail 5% after +3%', act: 3, trail: 5 },
+  { id: 'tr5_5', label: 'Trail 5% after +5%', act: 5, trail: 5 },
+  { id: 'be3_tr5_8', label: 'Breakeven at +3%, trail 8% after +5%', be: 3, act: 5, trail: 8 },
+  { id: 'tr5_10', label: 'Trail 10% after +5%', act: 5, trail: 10 },
+  { id: 'be5_tr10_20', label: 'Breakeven at +5%, trail 10% after +10%, target 30%', be: 5, act: 10, trail: 10, tp: 30 },
+];
+
 // ---------- data ----------
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function get(path) {
@@ -119,6 +135,32 @@ function grade(h1, t0, side, sp, stop, tgtPct) {
   return { res: 'expired', pnl: (H ? sp - px : px - sp) / sp * 100 - FEE, hold: EXPIRE_H, mf, ma };
 }
 
+// Trailing exit on 1h candles. Order inside a candle is unknown, so it is graded on the safe side:
+// the stop from before the candle is checked first, then the candle's best price moves the stop for the next candle.
+function gradeExit(h1, t0, side, sp, stop0, ex) {
+  const H = side === 'hot', maxH = ex.maxH ?? TRAIL_MAX_H;
+  let i = firstFrom(h1.o, t0);
+  if (i >= h1.o.length) return null;
+  const endT = t0 + maxH * H1, tgt = ex.tp ? sp * (H ? 1 - ex.tp / 100 : 1 + ex.tp / 100) : null;
+  let stop = stop0, best = sp, mf = 0, ma = 0, last = i;
+  const pct = px => (H ? sp - px : px - sp) / sp * 100;
+  for (; i < h1.o.length && h1.o[i] < endT; i++) {
+    const hi = h1.h[i], lo = h1.l[i];
+    mf = Math.max(mf, H ? (sp - lo) / sp * 100 : (hi - sp) / sp * 100);
+    ma = Math.max(ma, H ? (hi - sp) / sp * 100 : (sp - lo) / sp * 100);
+    last = i;
+    if (H ? hi >= stop : lo <= stop) { const p = pct(stop) - FEE; return { res: p > 0 ? 'win' : 'loss', pnl: p, hold: (h1.o[i] + H1 - t0) / H1, mf, ma }; }
+    if (tgt != null && (H ? lo <= tgt : hi >= tgt)) return { res: 'win', pnl: ex.tp - FEE, hold: (h1.o[i] + H1 - t0) / H1, mf, ma };
+    best = H ? Math.min(best, lo) : Math.max(best, hi);
+    const gain = pct(best);
+    if (ex.be != null && gain >= ex.be) stop = H ? Math.min(stop, sp * (1 - FEE / 100)) : Math.max(stop, sp * (1 + FEE / 100));
+    if (ex.act != null && gain >= ex.act) { const ts = H ? best * (1 + ex.trail / 100) : best * (1 - ex.trail / 100); stop = H ? Math.min(stop, ts) : Math.max(stop, ts); }
+  }
+  if (h1.o[last] + H1 < endT) return null;
+  const p = pct(h1.c[last]) - FEE;
+  return { res: 'expired', pnl: p, hold: maxH, mf, ma };
+}
+
 function simulate(sym, d, h4, h1) {
   const trades = [];
   const rsiCache = {};
@@ -146,6 +188,10 @@ function simulate(sym, d, h4, h1) {
       for (const tp of TARGETS) {
         const g = grade(h1, s.t, s.side, s.sp, stop, tp);
         if (g) trades.push({ v: v.id, tp, sym, tf: s.tf, side: s.side, t: s.t, sp: s.sp, stop, risk, ...g });
+      }
+      if (TRAIL_RULES.includes(v.id)) for (const ex of EXITS) {
+        const g = gradeExit(h1, s.t, s.side, s.sp, stop, ex);
+        if (g) trades.push({ v: v.id, tp: ex.id, sym, tf: s.tf, side: s.side, t: s.t, sp: s.sp, stop, risk, ...g });
       }
     }
   }
@@ -208,6 +254,11 @@ for (const v of VARIANTS) {
   results.variants.push(row);
 }
 
+results.exits = TRAIL_RULES.map(id => ({ id, label: VARIANTS.find(v => v.id === id).label, byExit: Object.fromEntries(EXITS.map(ex => {
+  const L = all.filter(x => x.v === id && x.tp === ex.id), yrs = {};
+  for (const x of L) (yrs[new Date(x.t).getUTCFullYear()] ??= []).push(x);
+  return [ex.id, { label: ex.label, all: stat(L), short: stat(L.filter(x => x.side === 'hot')), long: stat(L.filter(x => x.side === 'cold')), byYear: Object.fromEntries(Object.entries(yrs).map(([y, l]) => [y, stat(l)])) }];
+})) }));
 const f1 = v => v == null ? '–' : v.toFixed(1);
 const sg = v => v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
 let md = `# RSI hook backtest\n\nGenerated ${results.generated} · ${YEARS} years · ${syms.length} Binance USDT coins (currently trading) · hook drop ${HOOK} pts · expiry ${EXPIRE_H}h · ${FEE}% fee per trade.\n\n`;
@@ -223,12 +274,19 @@ for (const tp of TARGETS) {
 const yrs = [...new Set(results.variants.flatMap(r => Object.keys(r.byYear5)))].sort();
 md += `## By year, target 5% (avg per trade, trade count)\n\n| Rule | ${yrs.join(' | ')} |\n|---|${yrs.map(() => '---').join('|')}|\n`;
 for (const r of results.variants) md += `| ${r.label} | ${yrs.map(y => r.byYear5[y] ? `${sg(r.byYear5[y].avg)} (${r.byYear5[y].n})` : '–').join(' | ')} |\n`;
+for (const r of results.exits) {
+  md += `\n## Exits compared · ${r.label}\n\n| Exit | Trades | Win rate | Avg / trade | PF | Shorts avg | Longs avg | Median hold |\n|---|---|---|---|---|---|---|---|\n`;
+  for (const ex of EXITS) { const e = r.byExit[ex.id]; md += `| ${ex.label} | ${e.all.n} | ${f1(e.all.winRate)}% | ${sg(e.all.avg)} | ${e.all.pf ? e.all.pf.toFixed(2) : '–'} | ${sg(e.short.avg)} | ${sg(e.long.avg)} | ${f1(e.all.medHold)}h |\n`; }
+  const ey = [...new Set(EXITS.flatMap(ex => Object.keys(r.byExit[ex.id].byYear)))].sort();
+  md += `\nBy year (avg per trade):\n\n| Exit | ${ey.join(' | ')} |\n|---|${ey.map(() => '---').join('|')}|\n`;
+  for (const ex of EXITS) md += `| ${ex.label} | ${ey.map(y => r.byExit[ex.id].byYear[y] ? sg(r.byExit[ex.id].byYear[y].avg) : '–').join(' | ')} |\n`;
+}
 md += `\nCaveats: only coins still trading today are included (delisted coins are missing, which flatters longs). Signals across coins are not independent (many fire in the same crash or rally). Spot prices are used for shorts as a stand-in for futures. Past results do not guarantee future results.\n`;
 
 await fs.mkdir('backtest', { recursive: true });
 await fs.writeFile('backtest/results.json', JSON.stringify(results, null, 1));
 await fs.writeFile('backtest/REPORT.md', md);
 const main = all.filter(x => x.v === MAIN).sort((a, b) => a.t - b.t);
-await fs.writeFile('backtest/trades.csv', 'time_utc,coin,tf,side,target_pct,entry,stop,risk_pct,result,pnl_pct,hold_h,best_pct,worst_pct\n' +
+await fs.writeFile('backtest/trades.csv', 'time_utc,coin,tf,side,exit,entry,stop,risk_pct,result,pnl_pct,hold_h,best_pct,worst_pct\n' +
   main.map(x => [new Date(x.t).toISOString().slice(0, 16), x.sym, x.tf, x.side === 'hot' ? 'short' : 'long', x.tp, x.sp, x.stop, x.risk.toFixed(2), x.res, x.pnl.toFixed(2), x.hold, x.mf.toFixed(2), x.ma.toFixed(2)].join(',')).join('\n') + '\n');
 console.log(`Done: ${all.length} graded trades, ${failed.length} coins failed, ${Math.round((Date.now() - t0) / 60000)} min`);
