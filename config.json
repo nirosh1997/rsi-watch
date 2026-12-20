@@ -1,9 +1,10 @@
 {
+  "rsiPeriod": 14,
   "overbought": 80,
   "oversold": 20,
   "hookDrop": 2,
   "priceConfirm": false,
-  "mode": "both",
+  "mode": "1d4h",
   "coins": 9999,
   "watchUsesClosedCandle": false,
   "targetPct": 5,

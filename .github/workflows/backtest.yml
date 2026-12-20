@@ -1,0 +1,45 @@
+name: RSI backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'Years of history'
+        default: '5'
+      coins:
+        description: 'Max coins (top by volume; 9999 = all)'
+        default: '9999'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rsi-backtest
+  cancel-in-progress: true
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Backtest
+        run: node --max-old-space-size=6000 scanner/backtest.mjs
+        env:
+          YEARS: ${{ inputs.years }}
+          COINS: ${{ inputs.coins }}
+          CONCURRENCY: '6'
+
+      - name: Save report to the repo
+        run: |
+          git config user.name "rsi-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backtest
+          git commit -m "backtest ${{ inputs.years }}y $(date -u +'%Y-%m-%d %H:%M') UTC" || exit 0
+          for i in 1 2 3; do git pull --rebase --autostash && git push && exit 0; sleep 5; done
+          exit 1

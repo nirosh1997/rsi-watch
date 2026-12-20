@@ -116,7 +116,7 @@ td[data-coin]:hover{color:var(--amber)}
   </div>
 </div>
 
-<p class="note">Tap a coin name for its price and RSI chart. Settings live in <b>config.json</b> in the repo. Data: Binance spot USDT pairs. RSI is Wilder's RSI(14). Hooks, divergence and stops use closed candles. This is a scanner, not trading advice.</p>
+<p class="note">Tap a coin name for its price and RSI chart. Settings live in <b>config.json</b> in the repo. Data: Binance spot USDT pairs. RSI is Wilder's RSI (period set in config.json). Hooks, divergence and stops use closed candles. This is a scanner, not trading advice.</p>
 </main>
 
 <script type="module">
@@ -194,7 +194,7 @@ function render() {
   $('count').textContent = L.count ?? '–';
   const pend = cfgNow && L.cfg && JSON.stringify(Object.entries(cfgNow).filter(([k]) => k in L.cfg).sort()) !== JSON.stringify(Object.entries(L.cfg).filter(([k]) => k in cfgNow).sort());
   $('pend').hidden = !pend;
-  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''} · Target <b>${c.targetPct ?? 5}%</b> · Expires <b>${c.expireHours ?? 72}h</b>` : '';
+  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · RSI(<b>${c.rsiPeriod || 14}</b>) · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only', '1d4h': '1D watch + 4H entry' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''} · Target <b>${c.targetPct ?? 5}%</b> · Expires <b>${c.expireHours ?? 72}h</b>` : '';
   $('hot').innerHTML = table('hot'); $('cold').innerHTML = table('cold');
 
   const live = Object.fromEntries(L.rows.map(r => [r.s, r]));
@@ -250,7 +250,7 @@ async function drawChart() {
   try {
     const [, k] = await Promise.all([loadLib(), get(`/api/v3/klines?symbol=${coin}USDT&interval=${tf}&limit=300`)]);
     if (req !== chartReq) return;
-    const t = k.map(x => x[0] / 1000), c = k.map(x => +x[4]), rs = rsiSeries(c), n = k.length - 1, cfg = L.cfg;
+    const t = k.map(x => x[0] / 1000), c = k.map(x => +x[4]), cfg = L.cfg, rs = rsiSeries(c, cfg.rsiPeriod || 14), n = k.length - 1;
     const LC = window.LightweightCharts, dp = decimals(k), w = Math.max(70, dp * 9 + 30);
     const base = { layout: { background: { color: '#161b22' }, textColor: '#8a96a3', fontFamily: 'Figtree, system-ui' }, grid: { vertLines: { color: '#1e242c' }, horzLines: { color: '#1e242c' } },
       timeScale: { timeVisible: tf !== '1d', secondsVisible: false, borderColor: '#262d36' }, rightPriceScale: { borderColor: '#262d36', minimumWidth: w }, crosshair: { mode: 0 }, autoSize: true };
@@ -264,7 +264,7 @@ async function drawChart() {
     rl.createPriceLine({ price: cfg.overbought, color: '#e6261f', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
     rl.createPriceLine({ price: cfg.oversold, color: '#5b8cff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
     rl.createPriceLine({ price: 50, color: '#3a434e', lineWidth: 1, lineStyle: 3, axisLabelVisible: false });
-    const a = analyze(fromKlines(k), cfg), marks = [];
+    const a = analyze(fromKlines(k, cfg.rsiPeriod || 14), cfg), marks = [];
     if (a) {
       const H = a.side === 'hot';
       marks.push({ time: a.pt / 1000, position: H ? 'aboveBar' : 'belowBar', color: H ? '#e6261f' : '#5b8cff', shape: H ? 'arrowDown' : 'arrowUp', text: 'peak ' + a.peak.toFixed(1) });

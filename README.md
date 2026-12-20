@@ -64,13 +64,18 @@ Edit `config.json` on GitHub (click the file, then the pencil icon). The next sc
 | `oversold` | RSI at or below this goes into Oversold | 15 |
 | `hookDrop` | RSI points it must fall back from the peak to count as a hook | 2 |
 | `priceConfirm` | `true` = a hook also needs the candle to close past the previous candle's low/high | false |
-| `mode` | `either` (1D or 4H), `both`, `daily`, `4h` | either |
+| `rsiPeriod` | RSI length (14 standard, 6 matches Binance's default chart) | 14 |
+| `mode` | `1d4h` (1D decides what to watch, 4H hook is the entry), `either` (1D or 4H), `both`, `daily`, `4h` | 1d4h |
 | `coins` | how many top-volume USDT coins to scan | 200 |
 | `targetPct` | a setup is a **Win** when price moves this % your way before the stop | 5 |
 | `expireHours` | a setup with no win or loss after this many hours is **Expired** | 72 |
 | `watchUsesClosedCandle` | `true` = watch tables use the last closed candle instead of the live one | false |
 
 To scan more or less often, change the `cron` line in `.github/workflows/scan.yml`. For example, `*/30 * * * *` scans every 30 minutes.
+
+## Backtest
+
+Actions tab → **RSI backtest** → **Run workflow**. It replays the strategy over the last 5 years of Binance data (about 20–60 minutes) and saves `backtest/REPORT.md`, `backtest/results.json` and `backtest/trades.csv`.
 
 ## Good to know
 

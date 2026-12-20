@@ -8,7 +8,7 @@ const API = ['https://data-api.binance.vision', 'https://api.binance.com', 'http
 const SKIP = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR|GBP|AUD|TRY|BRL|EURI|RLUSD|PAXG|USD1|XUSD|USDE|BFUSD)USDT$|(UP|DOWN|BULL|BEAR)USDT$/;
 
 const readJson = async (f, d) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return d; } };
-const cfg = { overbought: 87, oversold: 15, hookDrop: 2, targetPct: 5, expireHours: 72, priceConfirm: false, mode: 'either', coins: 200, watchUsesClosedCandle: false, ...(await readJson('config.json', {})) };
+const cfg = { rsiPeriod: 14, overbought: 87, oversold: 15, hookDrop: 2, targetPct: 5, expireHours: 72, priceConfirm: false, mode: 'either', coins: 200, watchUsesClosedCandle: false, ...(await readJson('config.json', {})) };
 const state = await readJson('data/state.json', {});
 const port = state.port || {};
 let hist = state.hist || [], sigs = state.sigs || [];
@@ -55,7 +55,7 @@ await pool(list, 8, async x => {
       get(`/api/v3/klines?symbol=${x.symbol}&interval=1d&limit=300`),
       get(`/api/v3/klines?symbol=${x.symbol}&interval=4h&limit=300`),
     ]);
-    rows.push({ s: x.symbol.replace(/USDT$/, ''), p: x.lastPrice.replace(/\.?0+$/, ''), c: +x.priceChangePercent, v: +x.quoteVolume, D: fromKlines(kd), H: fromKlines(kh) });
+    rows.push({ s: x.symbol.replace(/USDT$/, ''), p: x.lastPrice.replace(/\.?0+$/, ''), c: +x.priceChangePercent, v: +x.quoteVolume, D: fromKlines(kd, cfg.rsiPeriod), H: fromKlines(kh, cfg.rsiPeriod) });
   } catch (e) { console.warn('skip', x.symbol, e.message); }
 });
 if (rows.length < list.length * 0.5) { console.error(`Only ${rows.length}/${list.length} coins loaded, keeping old data`); process.exit(1); }
@@ -67,7 +67,7 @@ sigs = sigs.filter(x => x.res || tradable.has(x.s));
 
 // ---- update watchlist, setups, history (same rules as the page used to run in the browser) ----
 const now = Date.now();
-const tfs = cfg.mode === 'daily' ? ['D'] : cfg.mode === '4h' ? ['H'] : ['D', 'H'];
+const tfs = cfg.mode === 'daily' ? ['D'] : cfg.mode === '4h' || cfg.mode === '1d4h' ? ['H'] : ['D', 'H'];
 const out = [];
 for (const r of rows) {
   const p = +r.p, key = r.s;
@@ -80,6 +80,11 @@ for (const r of rows) {
     const a = tf === 'D' ? aD : aH;
     if (!a || !a.hook || (cfg.priceConfirm && !a.pc)) continue;
     // "both" mode: the other timeframe must be extreme on the same side too, so setups only come from coins the watch rule would show
+    // "1d4h" mode: a 4H hook only counts while the daily is still extreme on the same side
+    if (cfg.mode === '1d4h') {
+      const ext = v => v != null && (a.side === 'hot' ? v >= cfg.overbought : v <= cfg.oversold);
+      if (!ext(r.D.ser.at(-1)) && !ext(r.D.live)) continue;
+    }
     if (cfg.mode === 'both') {
       const o = tf === 'D' ? r.H : r.D, ext = v => v != null && (a.side === 'hot' ? v >= cfg.overbought : v <= cfg.oversold);
       if (!ext(o.ser.at(-1)) && !ext(o.live)) continue;
