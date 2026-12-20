@@ -1,6 +1,6 @@
 # RSI hook backtest
 
-Generated 2026-12-20T06:22:26.288Z · 5 years · 529 Binance USDT coins (currently trading) · hook drop 2 pts · expiry 72h · 0.1% fee per trade.
+Generated 2026-12-20T11:04:44.537Z · 5 years · 529 Binance USDT coins (currently trading) · hook drop 2 pts · expiry 72h · 0.1% fee per trade.
 
 Win rate = wins ÷ (wins + losses). Avg = average result per trade after fee, including expired trades. PF = profit factor (total gains ÷ total losses). Risk = median distance from entry to stop.
 
@@ -130,5 +130,35 @@ By year (avg per trade):
 | Breakeven at +3%, trail 8% after +5% | +1.24% | +0.66% | +1.09% | +0.89% | +0.88% |
 | Trail 10% after +5% | +0.89% | +0.33% | +1.12% | +1.47% | +0.72% |
 | Breakeven at +5%, trail 10% after +10%, target 30% | +1.12% | +0.25% | +1.42% | +1.08% | +0.66% |
+
+## Limit entries and risk:reward · RSI(14) 80/20 · 1D watch + 4H entry (proposed)
+
+R = result in units of risk (a full stop-out is -1R). Avg R above 0 means the setup made money.
+
+| Entry | R:R | Signals | Filled | Win rate | Avg R | Shorts avg R | Longs avg R | PF | Median risk |
+|---|---|---|---|---|---|---|---|---|---|
+| Market at hook close | 1:2 | 423 | 422 (100%) | 37.9% | 0.17 | -0.08 | 0.52 | 1.31 | 7.5% |
+| Market at hook close | 1:3 | 423 | 422 (100%) | 28.9% | 0.24 | -0.08 | 0.70 | 1.41 | 7.5% |
+| Limit 25% toward stop | 1:2 | 424 | 310 (73%) | 37.9% | 0.14 | 0.02 | 0.35 | 1.22 | 4.8% |
+| Limit 25% toward stop | 1:3 | 424 | 310 (73%) | 25.3% | 0.09 | -0.15 | 0.53 | 1.13 | 4.8% |
+| Limit 50% toward stop | 1:2 | 424 | 236 (56%) | 34.7% | -0.01 | 0.02 | -0.06 | 0.99 | 3.1% |
+| Limit 50% toward stop | 1:3 | 424 | 236 (56%) | 29.2% | 0.12 | 0.08 | 0.22 | 1.16 | 3.1% |
+| Limit 2% better price | 1:2 | 423 | 296 (70%) | 36.4% | 0.12 | 0.02 | 0.30 | 1.21 | 7.6% |
+| Limit 2% better price | 1:3 | 423 | 296 (70%) | 25.3% | 0.14 | 0.01 | 0.40 | 1.23 | 7.6% |
+
+## Limit entries and risk:reward · RSI(14) 75/25 · 1D watch + 4H entry
+
+R = result in units of risk (a full stop-out is -1R). Avg R above 0 means the setup made money.
+
+| Entry | R:R | Signals | Filled | Win rate | Avg R | Shorts avg R | Longs avg R | PF | Median risk |
+|---|---|---|---|---|---|---|---|---|---|
+| Market at hook close | 1:2 | 2280 | 2280 (100%) | 36.6% | 0.12 | -0.18 | 0.32 | 1.21 | 6.9% |
+| Market at hook close | 1:3 | 2280 | 2280 (100%) | 27.1% | 0.17 | -0.18 | 0.41 | 1.29 | 6.9% |
+| Limit 25% toward stop | 1:2 | 2281 | 1612 (71%) | 35.0% | 0.03 | -0.11 | 0.15 | 1.05 | 4.3% |
+| Limit 25% toward stop | 1:3 | 2281 | 1612 (71%) | 24.7% | 0.03 | -0.26 | 0.28 | 1.04 | 4.3% |
+| Limit 50% toward stop | 1:2 | 2282 | 1243 (54%) | 33.5% | -0.05 | -0.09 | -0.01 | 0.93 | 2.6% |
+| Limit 50% toward stop | 1:3 | 2282 | 1243 (54%) | 26.9% | 0.03 | -0.05 | 0.10 | 1.03 | 2.6% |
+| Limit 2% better price | 1:2 | 2281 | 1450 (64%) | 34.6% | 0.05 | -0.10 | 0.19 | 1.08 | 6.4% |
+| Limit 2% better price | 1:3 | 2281 | 1450 (64%) | 24.4% | 0.06 | -0.18 | 0.28 | 1.10 | 6.4% |
 
 Caveats: only coins still trading today are included (delisted coins are missing, which flatters longs). Signals across coins are not independent (many fire in the same crash or rally). Spot prices are used for shorts as a stand-in for futures. Past results do not guarantee future results.
