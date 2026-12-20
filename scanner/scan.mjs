@@ -79,6 +79,11 @@ for (const r of rows) {
   for (const tf of tfs) {
     const a = tf === 'D' ? aD : aH;
     if (!a || !a.hook || (cfg.priceConfirm && !a.pc)) continue;
+    // "both" mode: the other timeframe must be extreme on the same side too, so setups only come from coins the watch rule would show
+    if (cfg.mode === 'both') {
+      const o = tf === 'D' ? r.H : r.D, ext = v => v != null && (a.side === 'hot' ? v >= cfg.overbought : v <= cfg.oversold);
+      if (!ext(o.ser.at(-1)) && !ext(o.live)) continue;
+    }
     const id = key + tf + a.side + a.pt;
     if (done.has(id)) continue;
     done.add(id);

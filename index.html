@@ -83,6 +83,7 @@ td[data-coin]:hover{color:var(--amber)}
   <span id="rules">–</span>
   <span class="sp"><button class="ghost" id="reload">Refresh</button></span>
 </div>
+<p id="pend" class="err" hidden>⚙️ Settings changed. The tables below still use the old settings until the next scan finishes (within about 15 minutes).</p>
 <p id="msg" class="err" hidden></p>
 
 <div class="grid">
@@ -125,20 +126,35 @@ const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let L = { rows: [], cfg: {} }, S = { port: {}, hist: [], sigs: [] };
+let L = { rows: [], cfg: {} }, S = {};
 let hidden = new Set(store.get('rsi_hidden', [])), sortKey = { hot: 'd', cold: 'd' }, sFilter = store.get('rsi_sfilter', 'all');
 
-async function load() {
+// Read data straight from the repo through GitHub's API (no Pages cache, so a new scan shows within seconds).
+// Falls back to the Pages copy if the API is unavailable (rate limit: 60 calls an hour per visitor).
+const REPO = location.hostname.endsWith('github.io') ? `${location.hostname.split('.')[0]}/${location.pathname.split('/')[1] || ''}` : 'nirosh1997/rsi-watch';
+let cfgNow = null;
+async function getJson(path) {
   try {
-    const t = Date.now();
-    const [a, b] = await Promise.all([fetch('data/latest.json?t=' + t, { cache: 'no-store' }), fetch('data/state.json?t=' + t, { cache: 'no-store' })]);
-    if (!a.ok || !b.ok) throw new Error('missing');
-    L = await a.json(); S = await b.json();
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${path}?ref=main&t=${Date.now()}`, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+    if (r.ok) return r.json();
+  } catch {}
+  const r = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error(path);
+  return r.json();
+}
+async function load(force) {
+  $('reload').disabled = true;
+  try {
+    // check the small trigger first: only download the rest when a new scan landed (keeps under GitHub's 60 calls/hour)
+    const nl = await getJson('data/latest.json');
+    if (force || nl.updated !== L.updated || !S.port) [S, cfgNow] = await Promise.all([getJson('data/state.json'), getJson('config.json').catch(() => cfgNow)]);
+    L = nl;
     $('msg').hidden = true;
   } catch {
     $('msg').textContent = 'No scan data yet. Run the "RSI scan" workflow once in the GitHub Actions tab, then refresh.';
     $('msg').hidden = false;
   }
+  $('reload').disabled = false;
   render();
 }
 
@@ -159,7 +175,7 @@ function rsiRow(name, T, which) {
   return `<td class="tfl">${name}${a && a.hook ? ' <span class="tag">hook</span>' : ''}</td>${cells}<td>${chip(T.live)}</td>`;
 }
 function table(which) {
-  const list = L.rows.filter(r => S.port[r.s]?.side === which);
+  const list = L.rows.filter(r => S.port?.[r.s]?.side === which);
   const k = sortKey[which], dir = which === 'hot' ? -1 : 1;
   list.sort((a, b) => k === 's' ? a.s.localeCompare(b.s) : k === 'added' ? S.port[b.s].added - S.port[a.s].added : k === 'p' ? b.p - a.p : dir * ((a[k] ?? 50) - (b[k] ?? 50)));
   $(which === 'hot' ? 'nHot' : 'nCold').textContent = list.length;
@@ -176,6 +192,8 @@ function render() {
   $('last').textContent = L.updated ? ago(L.updated) + (ago(L.updated).endsWith('now') ? '' : ' ago') : '–';
   $('last').className = L.updated && Date.now() - L.updated > 45 * 60000 ? 'stale' : '';
   $('count').textContent = L.count ?? '–';
+  const pend = cfgNow && L.cfg && JSON.stringify(Object.entries(cfgNow).filter(([k]) => k in L.cfg).sort()) !== JSON.stringify(Object.entries(L.cfg).filter(([k]) => k in cfgNow).sort());
+  $('pend').hidden = !pend;
   $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''} · Target <b>${c.targetPct ?? 5}%</b> · Expires <b>${c.expireHours ?? 72}h</b>` : '';
   $('hot').innerHTML = table('hot'); $('cold').innerHTML = table('cold');
 
@@ -270,7 +288,7 @@ $('tfs').onclick = e => { const b = e.target.closest('button[data-tf]'); if (b) 
 $('mClose').onclick = closeChart;
 $('modal').onclick = e => { if (e.target.id === 'modal') closeChart() };
 addEventListener('keydown', e => { if (e.key === 'Escape' && chartCoin) closeChart() });
-$('reload').onclick = load;
+$('reload').onclick = () => load(true);
 $('sfilter').onclick = e => { const b = e.target.closest('button[data-f]'); if (b) { sFilter = b.dataset.f; store.set('rsi_sfilter', sFilter); render() } };
 $('q').oninput = render;
 document.addEventListener('click', e => {
@@ -283,7 +301,7 @@ document.addEventListener('click', e => {
 });
 
 load();
-setInterval(load, 3 * 60000);           // pick up new scans
+setInterval(() => load(), 3 * 60000);   // pick up new scans
 setInterval(() => L.updated && render(), 60000);
 </script>
 </body>
