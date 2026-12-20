@@ -1,6 +1,6 @@
 # RSI hook backtest
 
-Generated 2026-12-20T05:13:08.202Z · 5 years · 529 Binance USDT coins (currently trading) · hook drop 2 pts · expiry 72h · 0.1% fee per trade.
+Generated 2026-12-20T06:22:26.288Z · 5 years · 529 Binance USDT coins (currently trading) · hook drop 2 pts · expiry 72h · 0.1% fee per trade.
 
 Win rate = wins ÷ (wins + losses). Avg = average result per trade after fee, including expired trades. PF = profit factor (total gains ÷ total losses). Risk = median distance from entry to stop.
 
@@ -78,5 +78,57 @@ Win rate = wins ÷ (wins + losses). Avg = average result per trade after fee, in
 | RSI(6) 87/15 · 1D watch + 4H entry | – | +2.85% (218) | +0.38% (106) | +0.84% (150) | +2.10% (205) | +0.32% (371) |
 | RSI(6) 90/10 · 1D watch + 4H entry | – | +4.00% (23) | +0.89% (20) | +1.87% (19) | +0.90% (18) | -0.55% (57) |
 | RSI(6) 90/10 · any 4H hook | – | +1.26% (159) | -0.65% (108) | +0.65% (153) | +0.07% (195) | -0.47% (273) |
+
+## Exits compared · RSI(14) 80/20 · 1D watch + 4H entry (proposed)
+
+| Exit | Trades | Win rate | Avg / trade | PF | Shorts avg | Longs avg | Median hold |
+|---|---|---|---|---|---|---|---|
+| Fixed 5% target (now) | 424 | 66.7% | +1.27% | 1.67 | +0.83% | +1.88% | 4.0h |
+| Breakeven at +3%, target 8% | 424 | 47.0% | +1.20% | 1.81 | +0.68% | +1.94% | 5.0h |
+| Trail 3% after +3% | 424 | 72.1% | +1.58% | 2.07 | +1.10% | +2.26% | 4.0h |
+| Trail 5% after +3% | 424 | 55.6% | +1.37% | 1.81 | +0.63% | +2.42% | 6.0h |
+| Trail 5% after +5% | 424 | 64.5% | +1.79% | 1.94 | +0.90% | +3.04% | 7.0h |
+| Breakeven at +3%, trail 8% after +5% | 424 | 45.3% | +1.47% | 1.99 | +0.49% | +2.86% | 6.0h |
+| Trail 10% after +5% | 424 | 41.3% | +2.09% | 1.85 | +0.49% | +4.36% | 12.0h |
+| Breakeven at +5%, trail 10% after +10%, target 30% | 424 | 43.2% | +1.33% | 1.70 | +0.51% | +2.49% | 9.0h |
+
+By year (avg per trade):
+
+| Exit | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Fixed 5% target (now) | +3.73% | +1.27% | +0.95% | +0.55% | +0.34% |
+| Breakeven at +3%, target 8% | +3.77% | +0.95% | +0.79% | +0.69% | +0.35% |
+| Trail 3% after +3% | +4.98% | +1.72% | +1.09% | +0.40% | +0.32% |
+| Trail 5% after +3% | +5.13% | +1.14% | +0.76% | +0.03% | +0.30% |
+| Trail 5% after +5% | +5.74% | +1.60% | +1.41% | +0.61% | +0.37% |
+| Breakeven at +3%, trail 8% after +5% | +5.48% | +1.90% | +0.30% | -0.26% | +0.27% |
+| Trail 10% after +5% | +6.87% | +1.52% | +0.92% | +0.48% | +1.13% |
+| Breakeven at +5%, trail 10% after +10%, target 30% | +4.43% | +1.54% | +0.74% | -0.18% | +0.39% |
+
+## Exits compared · RSI(14) 75/25 · 1D watch + 4H entry
+
+| Exit | Trades | Win rate | Avg / trade | PF | Shorts avg | Longs avg | Median hold |
+|---|---|---|---|---|---|---|---|
+| Fixed 5% target (now) | 2282 | 62.9% | +1.04% | 1.54 | +0.07% | +1.68% | 6.0h |
+| Breakeven at +3%, target 8% | 2282 | 40.3% | +1.01% | 1.69 | +0.04% | +1.66% | 7.0h |
+| Trail 3% after +3% | 2282 | 68.5% | +1.15% | 1.77 | +0.26% | +1.74% | 6.0h |
+| Trail 5% after +3% | 2282 | 50.7% | +1.10% | 1.64 | -0.14% | +1.92% | 9.0h |
+| Trail 5% after +5% | 2282 | 60.3% | +1.38% | 1.68 | -0.16% | +2.41% | 11.0h |
+| Breakeven at +3%, trail 8% after +5% | 2282 | 38.1% | +0.93% | 1.63 | -0.13% | +1.64% | 9.0h |
+| Trail 10% after +5% | 2282 | 36.7% | +0.86% | 1.33 | -0.52% | +1.77% | 20.0h |
+| Breakeven at +5%, trail 10% after +10%, target 30% | 2282 | 36.7% | +0.85% | 1.42 | -0.34% | +1.63% | 16.0h |
+
+By year (avg per trade):
+
+| Exit | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Fixed 5% target (now) | +2.23% | +0.62% | +1.12% | +1.70% | +0.36% |
+| Breakeven at +3%, target 8% | +1.88% | +0.39% | +1.14% | +1.34% | +0.72% |
+| Trail 3% after +3% | +2.28% | +0.62% | +1.13% | +1.15% | +0.90% |
+| Trail 5% after +3% | +1.94% | +0.26% | +1.31% | +1.08% | +1.04% |
+| Trail 5% after +5% | +2.37% | +0.17% | +1.67% | +2.09% | +1.09% |
+| Breakeven at +3%, trail 8% after +5% | +1.24% | +0.66% | +1.09% | +0.89% | +0.88% |
+| Trail 10% after +5% | +0.89% | +0.33% | +1.12% | +1.47% | +0.72% |
+| Breakeven at +5%, trail 10% after +10%, target 30% | +1.12% | +0.25% | +1.42% | +1.08% | +0.66% |
 
 Caveats: only coins still trading today are included (delisted coins are missing, which flatters longs). Signals across coins are not independent (many fire in the same crash or rally). Spot prices are used for shorts as a stand-in for futures. Past results do not guarantee future results.
