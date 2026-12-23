@@ -1,5 +1,5 @@
 {
- "updated": 1798058743273,
+ "updated": 1798059651958,
  "port": {
   "DIA": {
    "side": "hot",
@@ -844,7 +844,7 @@
    "peak": 95.6,
    "stop": 4e-7,
    "div": false,
-   "mf": 0,
+   "mf": 2.5,
    "ma": 0,
    "tgt": 3.8e-7
   },
