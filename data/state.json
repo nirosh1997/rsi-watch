@@ -1,5 +1,5 @@
 {
- "updated": 1797993044832,
+ "updated": 1797993951625,
  "port": {
   "WLFI": {
    "side": "cold",
@@ -688,7 +688,7 @@
    "peak": 95.6,
    "stop": 4.1e-7,
    "div": false,
-   "mf": 0,
+   "mf": 2.5,
    "ma": 0,
    "tgt": 3.8e-7
   },
