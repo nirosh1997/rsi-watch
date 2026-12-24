@@ -91,8 +91,8 @@ td[data-coin]:hover{color:var(--amber)}
   <section class="card cold"><h2>Oversold: watching <span id="nCold">0</span></h2><div class="scroll" id="cold"></div></section>
 </div>
 
-<section class="card sig" style="margin-top:14px"><h2>Entry setups <span id="nSig" title="Open setups">0</span></h2>
-  <p class="hint"><b>Hook</b>: on a closed candle, RSI dropped the set points from its peak while still extreme (e.g. 93 → 91). <b>Exit</b>: RSI is back inside the limit. <b>Stop</b> is the extreme price of the move. <b>Div</b>: price made a new extreme but RSI peaked weaker than last time. <b>Result</b>: Win if price moves the target % your way before the stop breaks, Loss if the stop breaks first, Expired if neither happens in time. Checked on 15-minute candles, so wicks count. ✕ hides a setup on this device.</p>
+<section class="card sig" style="margin-top:14px"><h2>Trades <span id="nSig" title="Open setups">0</span></h2>
+  <p class="hint">A trade opens when the <b>4H RSI hooks back</b> from its peak while the <b>daily RSI is still extreme</b>. Entry is the price at the signal, <b>Stop</b> is the extreme of the move, and <b>TP1 / TP2 / TP3</b> are 1, 2 and 3 times the risk. The trade closes at <b>TP3 (+3R)</b> or the <b>stop (−1R)</b>, or after 14 days. Only one trade per coin at a time. ✕ hides a row on this device.</p>
   <div class="stats" id="stats"></div>
   <div class="tf sf" id="sfilter"><button data-f="all">All</button><button data-f="open">Open</button><button data-f="win">Wins</button><button data-f="loss">Losses</button><button data-f="expired">Expired</button></div>
   <div class="scroll" id="sig"></div></section>
@@ -194,32 +194,29 @@ function render() {
   $('count').textContent = L.count ?? '–';
   const pend = cfgNow && L.cfg && JSON.stringify(Object.entries(cfgNow).filter(([k]) => k in L.cfg).sort()) !== JSON.stringify(Object.entries(L.cfg).filter(([k]) => k in cfgNow).sort());
   $('pend').hidden = !pend;
-  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · RSI(<b>${c.rsiPeriod || 14}</b>) · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only', '1d4h': '1D watch + 4H entry' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''} · Target <b>${c.targetPct ?? 5}%</b> · Expires <b>${c.expireHours ?? 72}h</b>` : '';
+  $('rules').innerHTML = c.overbought ? `Overbought ≥ <b>${c.overbought}</b> · Oversold ≤ <b>${c.oversold}</b> · Hook <b>${c.hookDrop}</b> pts · RSI(<b>${c.rsiPeriod || 14}</b>) · Rule <b>${{ either: '1D or 4H', both: '1D and 4H', daily: '1D only', '4h': '4H only', '1d4h': '1D watch + 4H entry' }[c.mode] || c.mode}</b>${c.priceConfirm ? ' · <b>price confirm</b>' : ''} · Risk:Reward <b>1:${c.rr ?? 3}</b> · Max <b>${Math.round((c.expireHours ?? 336) / 24)} days</b>` : '';
   $('hot').innerHTML = table('hot'); $('cold').innerHTML = table('cold');
 
   const live = Object.fromEntries(L.rows.map(r => [r.s, r]));
-  const allS = S.sigs || [];
+  const allS = (S.sigs || []).filter(x => x.tps);
   const cnt = k => allS.filter(x => (x.res || 'open') === k).length;
-  const W = cnt('win'), Lo = cnt('loss'), E = cnt('expired'), O = cnt('open'), graded = allS.filter(x => x.res && x.pnl != null);
-  const avg = graded.length ? graded.reduce((a, x) => a + x.pnl, 0) / graded.length : null;
-  $('stats').innerHTML = `<span>✅ Wins <b>${W}</b></span><span>❌ Losses <b>${Lo}</b></span><span>Win rate <b>${W + Lo ? Math.round(W / (W + Lo) * 100) + '%' : '–'}</b></span><span>Avg result <b class="${avg == null ? '' : avg >= 0 ? 'up' : 'dn'}">${avg == null ? '–' : (avg >= 0 ? '+' : '') + avg.toFixed(1) + '%'}</b></span><span>⌛ Expired <b>${E}</b></span><span>⏳ Open <b>${O}</b></span>`;
+  const W = cnt('win'), Lo = cnt('loss'), E = cnt('expired'), O = cnt('open'), closed = allS.filter(x => x.res && x.R != null);
+  const totR = closed.reduce((a, x) => a + x.R, 0);
+  const sR = v => v == null ? '–' : (v >= 0 ? '+' : '') + (+v).toFixed(2) + 'R';
+  $('stats').innerHTML = `<span>🏆 Wins <b>${W}</b></span><span>🛑 Losses <b>${Lo}</b></span><span>Win rate <b>${W + Lo ? Math.round(W / (W + Lo) * 100) + '%' : '–'}</b></span><span>Total <b class="${totR >= 0 ? 'up' : 'dn'}">${closed.length ? sR(totR) : '–'}</b></span><span>Avg <b class="${totR >= 0 ? 'up' : 'dn'}">${closed.length ? sR(totR / closed.length) : '–'}</b></span><span>⌛ Expired <b>${E}</b></span><span>⏳ Open <b>${O}</b></span>`;
   document.querySelectorAll('#sfilter button').forEach(b => b.classList.toggle('on', b.dataset.f === sFilter));
   const sigs = allS.filter(x => !hidden.has(x.id) && (sFilter === 'all' || (x.res || 'open') === sFilter));
   $('nSig').textContent = O;
-  const pct = v => v == null ? '–' : (v >= 0 ? '+' : '') + (+v).toFixed(1) + '%';
-  $('sig').innerHTML = sigs.length ? `<table><thead><tr><th>Coin</th><th>Setup</th><th>Trigger</th><th>Entry</th><th>Target</th><th>Stop</th><th>Now / exit</th><th>Result</th><th>Best / worst</th><th>When</th><th></th></tr></thead><tbody>${
+  const tpCell = (x, n) => `<td class="${x.hit >= n ? 'up' : ''}">${x.hit >= n ? '✓ ' : ''}${price(+(+x.tps[n - 1]).toPrecision(5))}</td>`;
+  $('sig').innerHTML = sigs.length ? `<table><thead><tr><th>Coin</th><th>Side</th><th>Entry</th><th>Stop</th><th>TP1</th><th>TP2</th><th>TP3</th><th>Now</th><th>Result</th><th>When</th><th></th></tr></thead><tbody>${
     sigs.map(x => {
-      const r = live[x.s], p = r ? +r.p : null, H = x.side === 'hot';
-      const mv = p ? (H ? x.sp - p : p - x.sp) / x.sp * 100 : null;
-      const tgt = x.tgt ?? x.sp * (H ? 1 - (c.targetPct ?? 5) / 100 : 1 + (c.targetPct ?? 5) / 100);
-      const trig = x.kind === 'hook' ? `${x.tf === 'D' ? '1D' : '4H'} hook ${f(x.peak)}→${f(x.at)}${x.pc ? ' ✓price' : ''}${x.div ? ' <span class="tag">div</span>' : ''}` : `Exit, back inside ${H ? c.overbought : c.oversold}`;
-      const res = x.res === 'win' ? `<span class="res win">✅ Win ${pct(x.pnl)}</span>` : x.res === 'loss' ? `<span class="res loss">❌ Loss ${pct(x.pnl)}</span>` : x.res === 'expired' ? `<span class="res exp">⌛ Expired ${pct(x.pnl)}</span>` : `<span class="res open">⏳ Open</span> <span class="${mv == null ? '' : mv >= 0 ? 'up' : 'dn'}">${pct(mv)}</span>`;
-      const nowCell = x.res ? `${price(x.rp)}<br><small>${ago(x.rt)} ago</small>` : esc(price(r?.p));
-      return `<tr class="${x.res || 'open'}"><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${H ? 'var(--hot)' : '#5b8cff'};font-weight:700">${H ? 'Short' : 'Long'}</td><td>${trig}</td><td>${price(x.sp)}</td><td>${price(+(+tgt).toPrecision(6))}</td><td>${price(x.stop)}</td><td>${nowCell}</td><td>${res}</td><td>${x.mf == null ? '–' : `<span class="up">+${f(x.mf)}%</span> / <span class="dn">-${f(x.ma)}%</span>`}</td><td>${ago(x.t)} ago</td><td><button class="ghost" data-x="${esc(x.id)}" style="min-height:36px;padding:4px 10px" aria-label="Hide">✕</button></td></tr>`
+      const r = live[x.s], p = r ? +r.p : null, H = x.side === 'hot', Rv = Math.abs(x.stop - x.sp);
+      const nowR = p != null && Rv ? (H ? x.sp - p : p - x.sp) / Rv : null;
+      const res = x.res === 'win' ? `<span class="res win">🏆 +3R</span>` : x.res === 'loss' ? `<span class="res loss">🛑 −1R</span>` : x.res === 'expired' ? `<span class="res exp">⌛ ${sR(x.R)}</span>` : `<span class="res open">⏳ ${sR(nowR)}</span>`;
+      return `<tr class="${x.res || 'open'}"><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${H ? 'var(--hot)' : '#5b8cff'};font-weight:700">${H ? 'Short' : 'Long'}</td><td>${price(+(+x.sp).toPrecision(5))}</td><td class="dn">${price(+(+x.stop).toPrecision(5))}</td>${tpCell(x, 1)}${tpCell(x, 2)}${tpCell(x, 3)}<td>${x.res ? price(+(+x.rp).toPrecision(5)) : esc(price(r?.p))}</td><td>${res}</td><td>${ago(x.t) === 'just now' ? 'just now' : ago(x.t) + ' ago'}</td><td><button class="ghost" data-x="${esc(x.id)}" style="min-height:36px;padding:4px 10px" aria-label="Hide">✕</button></td></tr>`
     }).join('')
-  }</tbody></table>` : `<div class="empty">${sFilter === 'all' ? 'No setups yet. They show up when a watched coin hooks back from its RSI peak.' : 'Nothing here yet.'}</div>`;
+  }</tbody></table>` : `<div class="empty">${sFilter === 'all' ? 'No trades yet. A trade opens when a watched coin’s 4H RSI hooks back from its peak.' : 'Nothing here yet.'}</div>`;
 
-  const hist = S.hist || [];
   $('nHist').textContent = hist.length ? `(${hist.length})` : '';
   $('hist').innerHTML = hist.length ? `<table><thead><tr><th>Coin</th><th>Was</th><th>Peak RSI</th><th>RSI 1D / 4H at exit</th><th>Stayed</th><th>Left</th></tr></thead><tbody>${
     hist.map(x => `<tr><td class="sym" data-coin="${esc(x.s)}">${esc(x.s)}</td><td style="color:${x.side === 'hot' ? 'var(--hot)' : '#5b8cff'}">${x.side === 'hot' ? 'Overbought' : 'Oversold'}</td><td>${f(x.peak)}</td><td>${f(x.d)} / ${f(x.h)}</td><td>${dur(x.out - x.added)}</td><td>${new Date(x.out).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td></tr>`).join('')

@@ -6,7 +6,8 @@
   "priceConfirm": false,
   "mode": "1d4h",
   "coins": 9999,
-  "watchUsesClosedCandle": false,
-  "targetPct": 5,
-  "expireHours": 72
+  "watchUsesClosedCandle": true,
+  "expireHours": 336,
+  "rr": 3,
+  "minRiskPct": 0.5
 }

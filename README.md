@@ -67,8 +67,9 @@ Edit `config.json` on GitHub (click the file, then the pencil icon). The next sc
 | `rsiPeriod` | RSI length (14 standard, 6 matches Binance's default chart) | 14 |
 | `mode` | `1d4h` (1D decides what to watch, 4H hook is the entry), `either` (1D or 4H), `both`, `daily`, `4h` | 1d4h |
 | `coins` | how many top-volume USDT coins to scan | 200 |
-| `targetPct` | a setup is a **Win** when price moves this % your way before the stop | 5 |
-| `expireHours` | a setup with no win or loss after this many hours is **Expired** | 72 |
+| `rr` | reward:risk of the final target (TP3); TP1 and TP2 sit at 1/3 and 2/3 of it | 3 |
+| `minRiskPct` | skip a signal when the stop is closer than this % (too tight to trade) | 0.5 |
+| `expireHours` | a trade with no TP3 or stop after this many hours is closed at market | 336 |
 | `watchUsesClosedCandle` | `true` = watch tables use the last closed candle instead of the live one | false |
 
 To scan more or less often, change the `cron` line in `.github/workflows/scan.yml`. For example, `*/30 * * * *` scans every 30 minutes.
