@@ -1,5 +1,5 @@
 {
- "updated": 1798522249623,
+ "updated": 1798524050351,
  "port": {
   "BTTC": {
    "side": "hot",
@@ -882,6 +882,7 @@
   "WLFIDcold1795996800000",
   "CBRSBHhot1797609600000",
   "PLTRBHhot1797595200000",
-  "HOMEHhot1797854400000"
+  "HOMEHhot1797854400000",
+  "BANKHhot1798459200000"
  ]
 }
