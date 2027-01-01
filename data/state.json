@@ -1,5 +1,5 @@
 {
- "updated": 1798773335369,
+ "updated": 1798774241841,
  "port": {
   "BTTC": {
    "side": "hot",
@@ -11,7 +11,7 @@
    "side": "hot",
    "added": 1798675253139,
    "peak": 86.51278213896211,
-   "px": 5.36
+   "px": 5.388
   },
   "GIGADEVB": {
    "side": "cold",
